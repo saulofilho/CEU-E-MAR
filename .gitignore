@@ -1,0 +1,6 @@
+node_modules
+dist
+.DS_Store
+# O componente do chatcn, intocado: só para comparar, na máquina de quem estuda.
+original
+components.json
