@@ -10,6 +10,14 @@ A previsão do tempo em pixel art. Arraste pelas horas: a luz, o céu, o clima e
 - **Cenas próprias** para São Paulo, Rio de Janeiro, Brasília, Salvador, Recife, Belo Horizonte, Porto Alegre, Curitiba e Tóquio. O resto do mundo mostra a montanha.
 - **Tudo é código:** um canvas 2D, dez tintas e um dithering ordenado 8×8. Não há imagens.
 
+## Maré
+
+A aba **Maré** ([/#mare](https://saulofilho.github.io/CLIMAX/#mare)) ocupa a tela inteira com quatro praias desenhadas por código, em cores cheias: coqueiros, mar aberto, costão e vista do alto. O mar sobe e desce com a maré, cobre as pedras e molha a areia, e a luz e o tempo são os do lugar. As praias são inventadas, não são retratos das cidades. Embaixo fica a curva do dia, que se arrasta; a tábua de 7 dias abre num botão. Os horários vêm do nível do mar do Open-Meteo, corrigidos em 30 min porque o modelo carimba cada média no começo da hora. **Não serve para navegar.** A ideia da aba veio do [tabua-mare](https://github.com/saulofilho/tabua-mare).
+
+Para ver as praias sem abrir o site: `node scripts/praias.ts praias.png coqueiros:18.5:0.4,costao:12:0.8`.
+
+O ícone (`public/icon.png`) sai de `node scripts/icon.ts`.
+
 ## Rodar
 
 ```bash

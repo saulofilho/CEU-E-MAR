@@ -1,0 +1,160 @@
+// A maré: nível do mar do Open-Meteo Marine (modelo SMOC, grade de ~8 km) virado em curva e tábua.
+import type { Place } from "./openMeteo"
+
+/** O modelo dá a média de cada hora com o carimbo do começo dela: o valor é do meio da hora.
+ *  Medido contra as tábuas da NOAA em 9 portos: sem isto, tudo sai uns 30 min adiantado. */
+const MIDDLE = 0.5
+const PAST = 24
+const DAYS = 7
+
+export interface Extreme {
+  /** Horas desde a meia-noite de hoje, no lugar. */
+  h: number
+  height: number
+  high: boolean
+}
+export interface Tide {
+  key: string
+  /** Metros acima da maré mais baixa da semana. */
+  at: (h: number) => number
+  /** De 0, a mais baixa da semana, a 1, a mais alta. */
+  level: (h: number) => number
+  extremes: Extreme[]
+  /** Altura das ondas e temperatura da água, por hora de hoje. */
+  waves: (number | null)[]
+  water: (number | null)[]
+  /** Meia-noite de hoje no lugar, como se fosse UTC. */
+  midnight: number
+  offset: number
+}
+
+export function createTide(
+  sea: number[],
+  rest: { waves?: (number | null)[]; water?: (number | null)[]; midnight?: number; offset?: number } = {},
+): Tide {
+  const v = (i: number) => sea[Math.min(sea.length - 1, Math.max(0, i))] as number
+  const raw = (h: number) => {
+    const x = h + PAST - MIDDLE
+    const i = Math.floor(x)
+    const f = x - i
+    const [a, b, c, d] = [v(i - 1), v(i), v(i + 1), v(i + 2)]
+    return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+  }
+  const STEP = 1 / 12
+  const from = -12
+  const line = Array.from({ length: (DAYS * 24 + 18) / STEP }, (_, i) => raw(from + i * STEP))
+  const week = line.slice(12 / STEP, (12 + DAYS * 24) / STEP)
+  const low = Math.min(...week)
+  const range = Math.max(0.2, Math.max(...week) - low)
+
+  // Uma virada só conta quando o mar anda o bastante para o outro lado: ondulações do modelo não são marés.
+  const turn = Math.max(0.05, range * 0.1)
+  const extremes: Extreme[] = []
+  let best = 0
+  let up: boolean | null = null
+  line.forEach((y, i) => {
+    const top = line[best] as number
+    if (up === null) {
+      if (Math.abs(y - (line[0] as number)) > turn) {
+        up = y > (line[0] as number)
+        best = i
+      }
+    } else if (up ? y > top : y < top) best = i
+    else if (Math.abs(y - top) > turn) {
+      extremes.push({ h: from + best * STEP, height: Math.max(0, top - low), high: up })
+      up = !up
+      best = i
+    }
+  })
+  return {
+    key: `${sea.length}:${sea.join()}`,
+    at: (h) => Math.max(0, raw(h) - low),
+    level: (h) => Math.min(1, Math.max(0, (raw(h) - low) / range)),
+    extremes: extremes.slice(1),
+    waves: rest.waves ?? [],
+    water: rest.water ?? [],
+    midnight: rest.midnight ?? 0,
+    offset: rest.offset ?? 0,
+  }
+}
+
+/** A maré de um lugar, ou null onde não há mar por perto. */
+export async function getTide(place: Place, signal?: AbortSignal): Promise<Tide | null> {
+  const limit = AbortSignal.timeout(12_000)
+  const q = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    hourly: "sea_level_height_msl,wave_height,sea_surface_temperature",
+    timezone: "auto",
+    past_days: "1",
+    forecast_days: String(DAYS + 1),
+  })
+  const r = await fetch(`https://marine-api.open-meteo.com/v1/marine?${q}`, {
+    signal: signal ? AbortSignal.any([signal, limit]) : limit,
+  })
+  if (!r.ok) throw new Error(`Open-Meteo respondeu ${r.status}`)
+  const { hourly, utc_offset_seconds: offset } = await r.json()
+  const sea = hourly.sea_level_height_msl as (number | null)[]
+  if (!sea.every((x) => Number.isFinite(x))) return null
+  return createTide(sea as number[], {
+    waves: hourly.wave_height.slice(PAST, PAST + 25),
+    water: hourly.sea_surface_temperature.slice(PAST, PAST + 25),
+    midnight: Date.parse(`${hourly.time[PAST]}Z`),
+    offset,
+  })
+}
+
+/** O modelo não é preciso ao minuto, então a hora vem de 10 em 10. */
+export function clockOf(h: number) {
+  const m = Math.round((h * 60) / 10) * 10
+  return `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
+}
+export const metres = (v: number) => `${v.toFixed(1).replace(".", ",")} m`
+
+/** O que o mar faz numa hora. */
+export function tideLabel(tide: Tide, hour: number) {
+  const near = tide.extremes.find((e) => Math.abs(e.h - hour) <= 0.5)
+  if (near) return `${near.high ? "Preamar" : "Baixa-mar"} ${clockOf(near.h)}`
+  const next = tide.extremes.find((e) => e.h > hour)
+  if (!next) return tide.at(hour + 0.2) > tide.at(hour) ? "Enchendo" : "Vazando"
+  return `${next.high ? "Enchendo" : "Vazando"} até ${clockOf(next.h)}`
+}
+
+const SYNODIC = 29.530588853
+/** A lua de um instante, e a força que ela dá à maré. */
+export function moonOf(ms: number) {
+  const age = ((((ms - Date.UTC(2000, 0, 6, 18, 14)) / 864e5) % SYNODIC) + SYNODIC) % SYNODIC
+  const names = ["Lua nova", "Lua crescente", "Quarto crescente", "Crescente gibosa", "Lua cheia", "Minguante gibosa", "Quarto minguante", "Lua minguante"]
+  const half = SYNODIC / 2
+  const off = Math.min(age % half, half - (age % half)) // dias até a nova ou a cheia
+  return {
+    name: names[Math.round((age / SYNODIC) * 8) % 8] as string,
+    // A maré responde à lua com um ou dois dias de atraso; a faixa larga cobre isso.
+    pull: off <= 2.2 ? "maré de sizígia, a mais forte" : off >= half / 2 - 2.2 ? "maré de quadratura, a mais fraca" : "",
+  }
+}
+
+const port = (id: number, name: string, state: string, latitude: number, longitude: number): Place => ({
+  id: 100 + id, name, region: `${state}, Brasil`, latitude, longitude,
+})
+export const PORTS: Place[] = [
+  port(1, "Belém", "Pará", -1.456, -48.49),
+  port(2, "São Luís", "Maranhão", -2.53, -44.3),
+  port(3, "Fortaleza", "Ceará", -3.717, -38.47),
+  port(4, "Natal", "Rio Grande do Norte", -5.79, -35.2),
+  port(5, "Recife", "Pernambuco", -8.05, -34.9),
+  port(6, "Salvador", "Bahia", -12.97, -38.51),
+  port(7, "Vitória", "Espírito Santo", -20.32, -40.32),
+  port(8, "Rio de Janeiro", "Rio de Janeiro", -22.92, -43.2),
+  port(9, "Santos", "São Paulo", -23.96, -46.33),
+  port(10, "Paranaguá", "Paraná", -25.52, -48.5),
+  port(11, "Florianópolis", "Santa Catarina", -27.6, -48.55),
+  port(12, "Rio Grande", "Rio Grande do Sul", -32.03, -52.1),
+]
+/** O porto da lista mais perto de um lugar sem mar, se houver um a menos de 1.200 km. */
+export function nearestPort(p: Place): Place | undefined {
+  const far = (q: Place) =>
+    Math.hypot((q.latitude - p.latitude) * 111, (q.longitude - p.longitude) * 111 * Math.cos((p.latitude * Math.PI) / 180))
+  const best = PORTS.reduce((a, b) => (far(b) < far(a) ? b : a))
+  return far(best) < 1200 ? best : undefined
+}

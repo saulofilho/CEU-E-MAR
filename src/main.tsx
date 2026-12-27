@@ -1,9 +1,12 @@
-import { type ComponentType, type FormEvent, lazy, StrictMode, Suspense, useCallback, useEffect, useState } from "react"
+import { type ComponentType, type FormEvent, lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { CITIES, type City, sceneryFor } from "./cities"
 import { FORECASTS } from "./forecasts"
 import { type Forecast, getForecast, hourNow, type Place, searchPlaces } from "./openMeteo"
 import { PixelWeather } from "./PixelWeather"
+import { BEACHES, type BeachId } from "./praia"
+import { TideView } from "./TideView"
+import { clockOf, getTide, metres, moonOf, nearestPort, PORTS, type Tide } from "./tide"
 import "./style.css"
 
 // O componente de origem não vai para o repositório. Quem tem a pasta original/ pode comparar.
@@ -79,8 +82,95 @@ function CitySearch({ onPick }: { onPick: (p: Place) => void }) {
   )
 }
 
+/** A hora de agora no lugar, arredondada para 15 minutos. */
+const exactNow = (offset: number) => {
+  const d = new Date(Date.now() + offset * 1000)
+  return Math.round((d.getUTCHours() + d.getUTCMinutes() / 60) * 4) / 4
+}
+
+type Tab = "tempo" | "mare"
+const tabNow = (): Tab => (location.hash === "#mare" ? "mare" : "tempo")
+
+/** A tábua: as viradas do mar em cada dia da semana. */
+function TideTable({ tide, hour, onHour }: { tide: Tide; hour: number; onHour: (h: number) => void }) {
+  const day = (d: number) =>
+    new Date(tide.midnight + d * 864e5).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" })
+  const moon = moonOf(tide.midnight + 432e5 - tide.offset * 1000)
+  const wave = tide.waves[hour]
+  const water = tide.water[hour]
+  return (
+    <section className="tabua" aria-label="Tábua de maré">
+      <p>
+        {[
+          moon.name + (moon.pull && `: ${moon.pull}`),
+          wave != null && `Ondas de ${metres(wave)}`,
+          water != null && `Água a ${Math.round(water)} °C`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      <table>
+        <caption>Preamar ▲ e baixa-mar ▼ nos próximos 7 dias</caption>
+        <tbody>
+          {Array.from({ length: 7 }, (_, d) => (
+            <tr key={day(d)}>
+              <th scope="row">{d === 0 ? "Hoje" : day(d)}</th>
+              <td>
+                <ul>
+                  {tide.extremes
+                    // O arredondamento de 10 min pode levar uma virada para a meia-noite seguinte.
+                    .filter((e) => Math.floor((Math.round(e.h * 6) / 6 + 1e-6) / 24) === d)
+                    .map((e) => {
+                      const text = (
+                        <>
+                          <span aria-label={e.high ? "Preamar" : "Baixa-mar"} role="img">
+                            {e.high ? "▲" : "▼"}
+                          </span>{" "}
+                          {clockOf(e.h)} <small>{metres(e.height)}</small>
+                        </>
+                      )
+                      return (
+                        <li key={e.h} data-high={e.high}>
+                          {d === 0 ? (
+                            <button type="button" onClick={() => onHour(e.h)}>
+                              {text}
+                            </button>
+                          ) : (
+                            <span>{text}</span>
+                          )}
+                        </li>
+                      )
+                    })}
+                </ul>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="aviso">
+        Altura acima da maré mais baixa da semana, não do zero das cartas náuticas. É uma estimativa de
+        modelo: perto da costa aberta costuma errar até meia hora, e em baías, rios e no Sul, mais. Não use
+        para navegar; para isso, siga a{" "}
+        <a href="https://www.marinha.mil.br/chm/tabuas-de-mare">tábua da Marinha</a>.
+      </p>
+    </section>
+  )
+}
+
 function App() {
-  const [place, setPlace] = useState(savedPlace)
+  const [chosen, setPlace] = useState(savedPlace)
+  const [tab, setTab] = useState(tabNow)
+  /** Na maré a hora corre de 15 em 15 minutos. */
+  const [exact, setExact] = useState(() => new Date().getHours())
+  const [view, setView] = useState<BeachId | null>(null)
+  const page = useRef<HTMLElement>(null)
+  const sheet = useRef<HTMLDialogElement>(null)
+  /** A maré do lugar escolhido, ou do porto mais próximo quando ele não tem mar. */
+  const [sea, setSea] = useState<{ of: Place; at: Place; tide: Tide | null } | null>(null)
+  const [seaFailed, setSeaFailed] = useState(false)
+  const tidal = tab === "mare"
+  const found = sea?.of === chosen ? sea : null
+  const place = tidal && found ? found.at : chosen
   const [real, setReal] = useState<Forecast | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -88,6 +178,40 @@ function App() {
   const [sample, setSample] = useState<string | null>(null)
   const [hour, setHour] = useState(() => new Date().getHours())
   const [compare, setCompare] = useState(false)
+
+  useEffect(() => {
+    const follow = () => setTab(tabNow())
+    addEventListener("hashchange", follow)
+    return () => removeEventListener("hashchange", follow)
+  }, [])
+
+  useEffect(() => {
+    if (!tidal) return
+    const stop = new AbortController()
+    const load = async (first: boolean) => {
+      try {
+        let at = chosen
+        let tide = await getTide(chosen, stop.signal)
+        const port = tide ? undefined : nearestPort(chosen)
+        if (port) {
+          at = port
+          tide = await getTide(port, stop.signal)
+        }
+        if (stop.signal.aborted) return
+        setSea({ of: chosen, at, tide })
+        setSeaFailed(false)
+      } catch {
+        if (!stop.signal.aborted && first) setSeaFailed(true)
+      }
+    }
+    setSeaFailed(false)
+    load(true)
+    const timer = setInterval(load, REFRESH, false)
+    return () => {
+      stop.abort()
+      clearInterval(timer)
+    }
+  }, [chosen, tidal, attempt])
 
   useEffect(() => {
     const stop = new AbortController()
@@ -99,7 +223,10 @@ function App() {
         setReal(f)
         setFailed(false)
         // Só a primeira carga leva à hora atual: atualizar não tira a pessoa de onde está.
-        if (first) setHour(hourNow(f.offset))
+        if (first) {
+          setHour(hourNow(f.offset))
+          setExact(exactNow(f.offset))
+        }
         first = false
       } catch {
         // Uma atualização que falha mantém a previsão que já está na tela.
@@ -126,6 +253,132 @@ function App() {
     }
   }, [])
 
+  const scenery = sceneryFor(place)
+  const header = (
+    <header>
+      <h1>CLIMAX</h1>
+      <nav className="abas" aria-label="Seções">
+        <a href="#tempo" aria-current={tidal ? undefined : "page"}>
+          Tempo
+        </a>
+        <a href="#mare" aria-current={tidal ? "page" : undefined}>
+          Maré
+        </a>
+      </nav>
+    </header>
+  )
+
+  if (tidal) {
+    const dry = found && !found.tide
+    const wrong = (seaFailed && !found) || (failed && !real)
+    // Cada lugar tem a sua praia, sempre a mesma, até a pessoa trocar.
+    const own = [...place.name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % BEACHES.length
+    const beach = BEACHES.find((b) => b.id === view) ?? (BEACHES[own] as (typeof BEACHES)[number])
+    const next = BEACHES[(BEACHES.indexOf(beach) + 1) % BEACHES.length] as typeof beach
+    const tide = !wrong && real ? (found?.tide ?? undefined) : undefined
+    return (
+      <main className="tela" ref={page}>
+        <TideView
+          beach={beach.id}
+          name={place.name}
+          tide={tide}
+          hourly={real?.hourly}
+          sunrise={real?.sunrise}
+          sunset={real?.sunset}
+          hour={exact}
+          onHour={setExact}
+          note={
+            wrong ? (
+              <p role="alert">
+                <strong>A maré não carregou.</strong> Confira a conexão.{" "}
+                <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+                  Tentar de novo
+                </button>
+              </p>
+            ) : dry ? (
+              <p role="alert">
+                <strong>{chosen.name} não tem mar por perto.</strong> Escolha um porto.
+              </p>
+            ) : (
+              <p role="status">Carregando a maré…</p>
+            )
+          }
+        >
+          <div className="topo">
+            {header}
+            <div className="controles" role="group" aria-label="Controles">
+              <label>
+                <span className="so-leitor">Porto</span>
+                <select
+                  value={PORTS.find((p) => p.name === place.name)?.id ?? ""}
+                  onChange={(e) => {
+                    const p = PORTS.find((q) => q.id === Number(e.target.value))
+                    if (p) pick(p)
+                  }}
+                >
+                  {!PORTS.some((p) => p.name === place.name) && <option value="">{place.name}</option>}
+                  {PORTS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <CitySearch onPick={pick} />
+              <button type="button" disabled={!tide} onClick={() => sheet.current?.showModal()}>
+                Tábua de 7 dias
+              </button>
+              <button type="button" onClick={() => real && setExact(exactNow(real.offset))}>
+                Agora
+              </button>
+              <button type="button" aria-label={`Trocar a praia. Próxima: ${next.name}`} onClick={() => setView(next.id)}>
+                Outra praia
+              </button>
+              {document.fullscreenEnabled && (
+                <button
+                  type="button"
+                  onClick={() => (document.fullscreenElement ? document.exitFullscreen() : page.current?.requestFullscreen())}
+                >
+                  Tela cheia
+                </button>
+              )}
+            </div>
+            {found?.tide && found.at !== chosen && (
+              <p className="nota" role="status">
+                {chosen.name} não tem mar. Esta é a maré de {found.at.name}, o porto mais próximo da lista.
+              </p>
+            )}
+          </div>
+        </TideView>
+        <dialog
+          ref={sheet}
+          aria-label={`Tábua de maré de ${place.name}`}
+          onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        >
+          <div>
+            <form method="dialog">
+              <h2>{place.name}</h2>
+              <button type="submit">Fechar</button>
+            </form>
+            {tide && (
+              <TideTable
+                tide={tide}
+                hour={Math.round(exact)}
+                onHour={(h) => {
+                  setExact(Math.min(24, Math.max(0, Math.round(h * 4) / 4)))
+                  sheet.current?.close()
+                }}
+              />
+            )}
+            <p className="aviso">
+              Dados: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0).
+            </p>
+          </div>
+        </dialog>
+      </main>
+    )
+  }
+
   const props = {
     location: place.name,
     hourly: sample ? FORECASTS[sample] : real?.hourly,
@@ -139,11 +392,10 @@ function App() {
     clock: 24 as const,
   }
   const wrong = !sample && failed
-  const scenery = sceneryFor(place)
   return (
-    <main>
-      <h1>CLIMAX</h1>
-      <nav aria-label="Controles">
+    <main className="pagina">
+      {header}
+      <div className="controles" role="group" aria-label="Controles">
         <CitySearch onPick={pick} />
         <button
           type="button"
@@ -169,7 +421,7 @@ function App() {
             Comparar com o original
           </label>
         )}
-      </nav>
+      </div>
       <ul className="cidades" aria-label="Cidades desenhadas">
         {CITIES.map((c) => (
           <li key={c.id}>
