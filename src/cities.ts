@@ -24,8 +24,11 @@ function row(
   pen: Pen,
   o: { from: number; to: number; m: number; tone: number; seed: number; roof: (x: number) => number; w?: number },
 ) {
+  // Na tela inteira a fileira segue até a borda, com outro sorteio à esquerda.
+  if (o.from <= 0 && o.from > pen.left) row(pen, { ...o, from: pen.left, to: o.from, seed: o.seed + 400 })
+  const to = o.to >= 138 ? Math.max(o.to, pen.right) : o.to
   let x = o.from
-  for (let n = 0; x < o.to; n++) {
+  for (let n = 0; x < to; n++) {
     const r = hash(n, o.seed)
     const w = (o.w ?? 3) * (0.6 + r * 1.1)
     const high = o.roof(x + w / 2) * (0.45 + hash(n, o.seed + 3) ** 1.5 * 1.05)
@@ -44,7 +47,10 @@ function row(
 }
 /** O cais: uma faixa escura entre a cidade e a água, com uma luz a cada passo. */
 function promenade(pen: Pen, from: number, to: number, step = 3) {
-  for (let x = Math.max(0, from - 1) * 2; x < to * 2; x++)
+  // Encostado na borda do cartão, segue até a borda do quadro.
+  if (from <= 1) from = Math.min(from, pen.left + 1 + ((from - pen.left - 1) % step))
+  if (to >= 138) to = Math.max(to, pen.right)
+  for (let x = Math.max(Math.ceil(pen.left), Math.floor(from) - 1) * 2; x < to * 2; x++)
     for (let j = 1; j < 4; j++) pen.cell(x, SHORE * 2 - j, M.CITY, j === 3 ? 0.9 : 0.1, 0, 0)
   for (let x = from; x < to; x += step) pen.cell(Math.round(x * 2), SHORE * 2 - 2, M.CITY, 0.6, 0, 0, 0.05)
 }
@@ -153,6 +159,9 @@ const BRASILIA: City = {
     bank([-10, 94, 14, 98, 50, 102, 100, 103, 150, 99]),
   ],
   draw(pen) {
+    // O cerrado dos dois lados.
+    if (pen.left < 0) trees(pen, pen.left, -1, 3.4, 301)
+    if (pen.right > 138) trees(pen, 138, pen.right, 3.4, 302)
     // Ministérios, em perspectiva para os dois lados.
     for (const [x, h] of [[1, 5], [7, 4.5], [13, 4], [112, 4], [118, 4.5], [124, 5], [130, 5.5]] as const)
       pen.block({ x, w: 4.6, top: 68 - h, foot: 69, m: M.FARCITY, tone: 1.3, windows: 0.8, seed: x })
@@ -185,7 +194,7 @@ const BRASILIA: City = {
       }
       pen.line(arc, M.CITY, 2.2, 2, 0.04)
     }
-    pen.block({ x: 88, w: 52, top: 67, foot: 68, tone: 2.2, flat: true, windows: 0 })
+    pen.block({ x: 88, w: Math.max(52, pen.right - 88), top: 67, foot: 68, tone: 2.2, flat: true, windows: 0 })
     promenade(pen, 1, 138, 3)
   },
 }
@@ -308,6 +317,8 @@ function araucaria(pen: Pen, x: number, foot: number, h: number) {
 }
 /** Copas arredondadas em fila, para parques e praças. */
 function trees(pen: Pen, from: number, to: number, h: number, seed: number) {
+  if (from <= 0) from = Math.min(from, pen.left)
+  if (to >= 138) to = Math.max(to, pen.right)
   shape(pen, from, to, SHORE - h * 1.6, SHORE - 1, M.CITY, (x, y) => {
     const n = Math.floor(x / 4)
     let best = 9
@@ -339,6 +350,11 @@ const SALVADOR: City = {
   ],
   draw(pen) {
     // Cidade alta: casario colonial e a igreja na beira da escarpa.
+    for (let n = 300, x = pen.left; x < -1; n++) {
+      const w = 4 + Math.round(hash(n, 91) * 2)
+      townhouse(pen, x, w, 41 + hash(n, 92) * 3.5, 53, n + 90, n % 2 ? 0.8 : 1.6)
+      x += w
+    }
     for (let n = 0, x = -1; x < 32; n++) {
       const w = 4 + Math.round(hash(n, 91) * 2)
       const roof = 40.5 + hash(n, 92) * 3
@@ -394,6 +410,11 @@ const RECIFE: City = {
     pen.block({ x: 112, w: 5.5, top: 43.5, tone: 0.9, windows: 0.8, seed: 161 })
     pen.block({ x: 121, w: 5.5, top: 43.5, tone: 0.9, windows: 0.8, seed: 162 })
     church(pen, 38, 62, 18)
+    for (let n = 300, x = pen.left; x < -1; n++) {
+      const w = 5 + Math.round(hash(n, 171) * 2)
+      townhouse(pen, x, w, 55.5 + hash(n, 172) * 4, 70, n + 170, n % 2 ? 0.75 : 1.6 + hash(n, 173) * 0.5)
+      x += w
+    }
     for (let n = 0, x = -1; x < 78; n++) {
       const w = 5 + Math.round(hash(n, 171) * 2)
       townhouse(pen, x, w, 55.5 + hash(n, 172) * 4, 70, n + 170, n % 2 ? 0.75 : 1.6 + hash(n, 173) * 0.5)
@@ -411,13 +432,13 @@ const RECIFE: City = {
       return Math.abs(u) < r ? [twist ? 0.8 : 1.8, u, 1, flood(x, y, 0.25 + (70 - y) / 50)] : null
     })
     // Ponte de arcos baixos.
-    shape(pen, 77, 139, 63.5, 71, M.CITY, (x, y) => {
+    shape(pen, 77, Math.max(139, pen.right), 63.5, 71, M.CITY, (x, y) => {
       const u = ((x - 77) % 12.4) / 6.2 - 1
       if (y < 64.5) return Math.floor(x * 2) % 2 ? [0.5, 0, 0] : null
       if (y > 66.4 && Math.abs(u) < 0.84 && y > 71 - 4.6 * Math.sqrt(1 - (u / 0.84) ** 2)) return null
       return [y < 65.5 ? 2.8 : 0.55, y < 65.5 ? 0 : u, 0.7, y < 65.5 && Math.floor(x * 2) % 7 === 0 ? 0.02 : 9]
     })
-    for (let x = 83; x < 138; x += 12.4) {
+    for (let x = 83; x < Math.max(138, pen.right); x += 12.4) {
       pen.line([x, 60, x, 64], M.CITY, 0.5)
       pen.cell(Math.round(x * 2), 119, M.CITY, 2, 0, 0, 0.01)
     }
@@ -521,9 +542,10 @@ const PORTO_ALEGRE: City = {
     }
     pen.block({ x: 115, w: 9, top: 55, foot: 56.5, tone: 0.45, flat: true, windows: 0 })
     pen.block({ x: 100, w: 14, top: 64, foot: 65.5, tone: 0.45, flat: true, windows: 0 })
-    pen.block({ x: 125, w: 14, top: 64, foot: 65.5, tone: 0.45, flat: true, windows: 0 })
+    pen.block({ x: 125, w: Math.max(14, pen.right - 125), top: 64, foot: 65.5, tone: 0.45, flat: true, windows: 0 })
     for (const x of [103, 106, 133, 137]) pen.block({ x, w: 1.5, top: 65.5, tone: 0.5, windows: 0 })
-    for (let x = 100; x < 138; x += 3) if (x < 113 || x > 126) pen.cell(x * 2, 127, M.CITY, 1, 0, 0, 0.02)
+    for (let x = 141; x < pen.right; x += 4) pen.block({ x, w: 1.5, top: 65.5, tone: 0.5, windows: 0 })
+    for (let x = 100; x < Math.max(138, pen.right); x += 3) if (x < 113 || x > 126) pen.cell(x * 2, 127, M.CITY, 1, 0, 0, 0.02)
     trees(pen, 0, 30, 4, 223)
     trees(pen, 61, 100, 4, 224)
     promenade(pen, 1, 100, 3)

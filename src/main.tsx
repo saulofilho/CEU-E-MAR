@@ -2,11 +2,11 @@ import { type ComponentType, type FormEvent, lazy, StrictMode, Suspense, useCall
 import { createRoot } from "react-dom/client"
 import { CITIES, type City, sceneryFor } from "./cities"
 import { FORECASTS } from "./forecasts"
-import { type Forecast, getForecast, hourNow, type Place, searchPlaces } from "./openMeteo"
-import { PixelWeather } from "./PixelWeather"
+import { type Forecast, getForecast, type Place, searchPlaces } from "./openMeteo"
 import { BEACHES, type BeachId } from "./praia"
 import { TideView } from "./TideView"
 import { clockOf, getTide, metres, moonOf, nearestPort, PORTS, type Tide } from "./tide"
+import { WeatherView } from "./WeatherView"
 import "./style.css"
 
 // O componente de origem não vai para o repositório. Quem tem a pasta original/ pode comparar.
@@ -15,6 +15,8 @@ const origin = Object.values(
     "../original/components/ui/chatcn/pixel-weather.tsx",
   ),
 ).at(0)
+// O cartão só existe para essa comparação: a aba usa a tela inteira.
+const Card = lazy(() => import("./PixelWeather").then((m) => ({ default: m.PixelWeather })))
 const Original = origin && lazy(() => origin().then((m) => ({ default: m.PixelWeather })))
 
 const SAVED = "climax:cidade"
@@ -160,7 +162,7 @@ function TideTable({ tide, hour, onHour }: { tide: Tide; hour: number; onHour: (
 function App() {
   const [chosen, setPlace] = useState(savedPlace)
   const [tab, setTab] = useState(tabNow)
-  /** Na maré a hora corre de 15 em 15 minutos. */
+  /** A hora na tela, a mesma nas duas abas. Corre de 15 em 15 minutos. */
   const [exact, setExact] = useState(() => new Date().getHours())
   const [view, setView] = useState<BeachId | null>(null)
   const page = useRef<HTMLElement>(null)
@@ -176,7 +178,6 @@ function App() {
   const [attempt, setAttempt] = useState(0)
   /** Nome de um exemplo inventado, ou null para a previsão real. */
   const [sample, setSample] = useState<string | null>(null)
-  const [hour, setHour] = useState(() => new Date().getHours())
   const [compare, setCompare] = useState(false)
 
   useEffect(() => {
@@ -223,10 +224,7 @@ function App() {
         setReal(f)
         setFailed(false)
         // Só a primeira carga leva à hora atual: atualizar não tira a pessoa de onde está.
-        if (first) {
-          setHour(hourNow(f.offset))
-          setExact(exactNow(f.offset))
-        }
+        if (first) setExact(exactNow(f.offset))
         first = false
       } catch {
         // Uma atualização que falha mantém a previsão que já está na tela.
@@ -266,6 +264,15 @@ function App() {
         </a>
       </nav>
     </header>
+  )
+
+  const fullscreen = document.fullscreenEnabled && (
+    <button
+      type="button"
+      onClick={() => (document.fullscreenElement ? document.exitFullscreen() : page.current?.requestFullscreen())}
+    >
+      Tela cheia
+    </button>
   )
 
   if (tidal) {
@@ -334,14 +341,7 @@ function App() {
               <button type="button" aria-label={`Trocar a praia. Próxima: ${next.name}`} onClick={() => setView(next.id)}>
                 Outra praia
               </button>
-              {document.fullscreenEnabled && (
-                <button
-                  type="button"
-                  onClick={() => (document.fullscreenElement ? document.exitFullscreen() : page.current?.requestFullscreen())}
-                >
-                  Tela cheia
-                </button>
-              )}
+              {fullscreen}
             </div>
             {found?.tide && found.at !== chosen && (
               <p className="nota" role="status">
@@ -379,80 +379,128 @@ function App() {
     )
   }
 
-  const props = {
-    location: place.name,
+  const wrong = !sample && failed && !real
+  const forecast = {
     hourly: sample ? FORECASTS[sample] : real?.hourly,
     sunrise: sample ? undefined : real?.sunrise,
     sunset: sample ? undefined : real?.sunset,
-    loading: !sample && !real && !failed,
-    onRetry: () => setAttempt((n) => n + 1),
-    hour,
-    defaultHour: hour,
-    onHourChange: setHour,
-    clock: 24 as const,
   }
-  const wrong = !sample && failed
-  return (
-    <main className="pagina">
-      {header}
-      <div className="controles" role="group" aria-label="Controles">
-        <CitySearch onPick={pick} />
-        <button
-          type="button"
-          onClick={() => {
-            setSample(null)
-            if (real) setHour(hourNow(real.offset))
+  const controls = (
+    <div className="controles" role="group" aria-label="Controles">
+      <label>
+        <span className="so-leitor">Cidade</span>
+        <select
+          value={scenery?.place.name === place.name ? scenery.id : ""}
+          onChange={(e) => {
+            const c = CITIES.find((q) => q.id === e.target.value)
+            if (c) pick(c.place)
           }}
         >
-          Agora
-        </button>
-        <label>
-          Exemplos
-          <select value={sample ?? ""} onChange={(e) => setSample(e.target.value || null)}>
-            <option value="">Previsão real</option>
-            {Object.keys(FORECASTS).map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        {Original && (
-          <label>
-            <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
-            Comparar com o original
-          </label>
-        )}
-      </div>
-      <ul className="cidades" aria-label="Cidades desenhadas">
-        {CITIES.map((c) => (
-          <li key={c.id}>
-            <button type="button" aria-pressed={scenery === c} onClick={() => pick(c.place)}>
+          {scenery?.place.name !== place.name && <option value="">{place.name}</option>}
+          {CITIES.map((c) => (
+            <option key={c.id} value={c.id}>
               {c.place.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className={compare ? "par" : "um"}>
-        <figure>
-          <PixelWeather
-            {...props}
-            scenery={scenery}
-            error={wrong ? "A previsão não carregou. Confira a conexão e tente de novo." : undefined}
-          />
-          {compare && <figcaption>Minha versão (src/)</figcaption>}
-        </figure>
-        {compare && Original && (
-          <figure>
-            <Suspense>
-              <Original {...props} error={wrong ? "The forecast did not load." : undefined} />
-            </Suspense>
-            <figcaption>Original (original/)</figcaption>
-          </figure>
-        )}
-      </div>
-      <footer>
-        Previsão: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Baseado no{" "}
-        <a href="https://chatcn.dev/docs/components/pixel-weather">Pixel weather</a>, do chatcn.
-      </footer>
+            </option>
+          ))}
+        </select>
+      </label>
+      <CitySearch onPick={pick} />
+      <button
+        type="button"
+        onClick={() => {
+          setSample(null)
+          if (real) setExact(exactNow(real.offset))
+        }}
+      >
+        Agora
+      </button>
+      <label>
+        <span className="so-leitor">Exemplos</span>
+        <select value={sample ?? ""} onChange={(e) => setSample(e.target.value || null)}>
+          <option value="">Previsão real</option>
+          {Object.keys(FORECASTS).map((name) => (
+            <option key={name} value={name}>
+              Exemplo: {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!compare && fullscreen}
+      {Original && (
+        <label>
+          <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
+          Comparar com o original
+        </label>
+      )}
+    </div>
+  )
+  const credit = (
+    <>
+      Previsão: <a href="https://open-meteo.com/">Open-Meteo.com</a> (CC BY 4.0). Baseado no{" "}
+      <a href="https://chatcn.dev/docs/components/pixel-weather">Pixel weather</a>, do chatcn.
+    </>
+  )
+
+  // Só na máquina de quem tem a pasta original/: os dois cartões lado a lado.
+  if (compare && Original) {
+    const card = {
+      ...forecast,
+      location: place.name,
+      loading: !sample && !real && !failed,
+      onRetry: () => setAttempt((n) => n + 1),
+      hour: Math.round(exact),
+      defaultHour: Math.round(exact),
+      onHourChange: setExact,
+      clock: 24 as const,
+    }
+    return (
+      <main className="pagina">
+        {header}
+        {controls}
+        <Suspense>
+          <div className="par">
+            <figure>
+              <Card {...card} scenery={scenery} error={wrong ? "A previsão não carregou." : undefined} />
+              <figcaption>Minha versão (src/)</figcaption>
+            </figure>
+            <figure>
+              <Original {...card} error={wrong ? "The forecast did not load." : undefined} />
+              <figcaption>Original (original/)</figcaption>
+            </figure>
+          </div>
+        </Suspense>
+        <footer>{credit}</footer>
+      </main>
+    )
+  }
+
+  return (
+    <main className="tela" ref={page}>
+      <WeatherView
+        {...forecast}
+        scenery={scenery}
+        name={place.name}
+        hour={exact}
+        onHour={setExact}
+        note={
+          wrong ? (
+            <p role="alert">
+              <strong>A previsão não carregou.</strong> Confira a conexão.{" "}
+              <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+                Tentar de novo
+              </button>
+            </p>
+          ) : (
+            <p role="status">Carregando a previsão…</p>
+          )
+        }
+      >
+        <div className="topo">
+          {header}
+          {controls}
+          <p className="credito">{credit}</p>
+        </div>
+      </WeatherView>
     </main>
   )
 }

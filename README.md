@@ -8,6 +8,7 @@ A previsão do tempo em pixel art. Arraste pelas horas: a luz, o céu, o clima e
 
 - **Previsão real** de qualquer cidade, pelo [Open-Meteo](https://open-meteo.com/), sem chave.
 - **Cenas próprias** para São Paulo, Rio de Janeiro, Brasília, Salvador, Recife, Belo Horizonte, Porto Alegre, Curitiba e Tóquio. O resto do mundo mostra a montanha.
+- **Tela inteira:** a cena se abre para os lados e para cima, do celular em pé ao monitor largo, e a curva da temperatura fica embaixo.
 - **Tudo é código:** um canvas 2D, dez tintas e um dithering ordenado 8×8. Não há imagens.
 
 ## Maré
@@ -31,12 +32,15 @@ Abre em http://localhost:9603.
 
 - `src/cities.ts`: as cenas de cada cidade.
 - `src/scene.ts`: paletas, luz, água, clima e dithering.
+- `src/WeatherView.tsx` e `src/TideView.tsx`: as duas abas. A curva do dia, comum a elas, está em `src/DayCurve.tsx`.
 - `src/openMeteo.ts`: previsão e busca de cidade.
 
 Para ver várias horas numa imagem só:
 
 ```bash
 node scripts/sheet.ts sheet.png clear:7:rio,clear:18.8:rio,storm:16:rio
+# em tela inteira: colunas, largura e altura em células
+node scripts/sheet.ts sheet.png clear:18.8:rio 1 427 267
 ```
 
 A imagem que aparece ao compartilhar o link (`public/share.png`) sai de `node scripts/share.ts`.

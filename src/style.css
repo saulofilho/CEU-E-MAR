@@ -25,11 +25,6 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; mar
 .tabua .aviso { margin-top: 14px; font-size: 13px; color: #aab2b8; }
 .tabua .aviso a { text-decoration: underline; }
 h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
-.cidades { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
-.cidades button { min-height: 36px; padding: 6px 12px; border: 1px solid #56606a; border-radius: 6px; cursor: pointer; }
-.cidades button:hover { background: #262d34; }
-.cidades button[aria-pressed="true"] { background: #ff9f5e; border-color: #ff9f5e; color: #02202f; }
-.cidades button:focus-visible { outline: 2px solid #ff9f5e; outline-offset: 2px; }
 .controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
 .controles button, .controles select, .controles input[type="search"] { min-height: 36px; padding: 6px 12px; border: 1px solid #56606a; border-radius: 6px; background: #14181c; color: inherit; font: inherit; }
 .controles button, .controles select { cursor: pointer; }
@@ -45,7 +40,6 @@ h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
 .busca small { color: #aab2b8; }
 footer { max-width: 640px; margin: 16px auto 0; font-size: 13px; color: #aab2b8; }
 footer a { text-decoration: underline; }
-.um { max-width: 640px; margin: 0 auto; }
 .par { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; }
 figure { margin: 0; min-width: 0; }
 figcaption { margin-top: 8px; color: #aab2b8; }
@@ -60,6 +54,8 @@ figcaption { margin-top: 8px; color: #aab2b8; }
 .topo .abas a[aria-current] { color: #fff; }
 .topo .controles { gap: 8px; margin: 0; }
 .topo .busca { margin: 0; }
+.topo .credito { margin: 8px 0 0; font-size: 12px; color: #dfe6f5; }
+.topo .credito a { text-decoration: underline; }
 .topo .controles button, .topo .controles select, .topo .controles input[type="search"] { background: rgb(6 14 36 / 0.72); border-color: rgb(255 255 255 / 0.45); color: #fff; }
 .topo .controles button:hover:not(:disabled) { background: rgb(6 14 36 / 0.95); }
 .topo .controles button:disabled { opacity: 0.55; cursor: default; }

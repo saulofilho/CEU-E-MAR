@@ -80,6 +80,3 @@ export async function getForecast(place: Place, signal?: AbortSignal): Promise<F
     offset: data.utc_offset_seconds,
   }
 }
-
-/** A hora cheia de agora no lugar, que pode não ser a de quem olha. */
-export const hourNow = (offset: number) => new Date(Date.now() + offset * 1000).getUTCHours()

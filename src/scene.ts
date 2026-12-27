@@ -483,7 +483,37 @@ const SHORE = 71
 export const CW = UNITS * K
 export const SH = 108 * K
 export const CH = 142 * K
-const WATER = SHORE * K
+
+/** O quadro em volta da cena. O cartão é um; a tela inteira é outro, com terra e céu de sobra. */
+export interface Frame {
+  W: number
+  H: number
+  /** Células por baixo da paisagem, contando com ela. */
+  whole: number
+  /** Onde cai o ponto 0,0 das medidas da cena. */
+  fx: number
+  fy: number
+}
+const CARD: Frame = { W: CW, H: SH, whole: CH, fx: 0, fy: 0 }
+/** Um quadro de qualquer tamanho, com a cidade no meio. */
+export const frameOf = (W: number, H: number): Frame => ({
+  W, H, whole: H, fx: Math.floor((W - CW) / 2), fy: Math.round(H * 0.56) - SHORE * K,
+})
+function measures(f: Frame) {
+  const top = -f.fy / K
+  const tall = SHORE / (SHORE - top)
+  return {
+    WATER: SHORE * K + f.fy,
+    left: -f.fx / K,
+    right: (f.W - f.fx) / K,
+    bottom: (f.H - f.fy) / K,
+    unitX: (cell: number) => unit(cell - f.fx),
+    unitY: (cell: number) => unit(cell - f.fy),
+    /** O céu do cartão esticado até o alto do quadro, e o caminho de volta. */
+    skyY: (uy: number) => SHORE - (SHORE - uy) * tall,
+    fromSky: (v: number) => SHORE - (SHORE - v) / tall,
+  }
+}
 const unit = (cell: number) => (cell + 0.5) / K - 0.5
 
 /** What a cell is made of: the sky, then five planes, nearer and nearer. */
@@ -587,6 +617,9 @@ function grainAt(x: number, y: number, seed: number): [number, number] {
 
 /** Draws built things, in units. Faces turned to the left or the right take the light by turns. */
 export interface Pen {
+  /** As bordas do quadro, em unidades: 0 e 138 no cartão. */
+  left: number
+  right: number
   /** One cell. `n`: which way it faces, -1 to 1. `open`: 1 where the light reaches, 0 where not. */
   cell(x: number, y: number, m: number, tone: number, n: number, open: number, lamp?: number): void
   /** A block with a left and a right face. `turn` is where the corner stands, 0 to 1. */
@@ -613,8 +646,13 @@ export interface Block {
 
 function createPen(
   { mat, base, turn, crest, lamps }: Land,
+  frame: Frame,
 ): Pen {
+  const { W: CW, fx, fy } = frame
+  const { WATER, left, right } = measures(frame)
   const cell: Pen['cell'] = (x, y, m, tone, n, open, lamp = 9) => {
+    x += fx
+    y += fy
     if (x < 0 || y < 0 || x >= CW || y >= WATER) return
     const i = y * CW + x
     mat[i] = m
@@ -624,6 +662,8 @@ function createPen(
     lamps[i] = lamp
   }
   return {
+    left,
+    right,
     cell,
     block({ x, w, top, foot = SHORE, m = M.CITY, tone = 0.6, turn: corner = 0.5, windows = 0.6, flat = false, seed = 1 }) {
       const x0 = Math.round(x * K)
@@ -691,7 +731,12 @@ interface Land {
   most: number[]
 }
 
-function buildLand({ planes, draw }: Scenery): Land {
+/** Quanto o relevo ondula fora do cartão, em unidades. */
+const ROLL = [0, 8, 10, 5, 3, 7]
+
+function buildLand({ planes, draw }: Scenery, frame: Frame): Land {
+  const { W: CW, H: SH } = frame
+  const { WATER, bottom, unitX, unitY } = measures(frame)
   const mat = new Uint8Array(CW * SH)
   const base = new Float32Array(CW * SH) // tone in the shade
   const turn = new Float32Array(CW * SH) // how much the face turns to the right
@@ -710,16 +755,23 @@ function buildLand({ planes, draw }: Scenery): Land {
       const b = 1 - Math.abs(2 * noise(from / (p.fold * 0.42) + 40, d / 11 + p.seed) - 1)
       return a * 0.68 + b * 0.32
     }
+    // A encosta de cá acompanha o pé do quadro, acima da curva do dia.
+    const drop = p.m === M.BANK && frame !== CARD ? bottom - 108 - 8 : 0
+    const lineAt = (u: number) => {
+      const out = Math.max(-u, u - UNITS, 0)
+      const roll = out ? (noise(u / 24, p.seed + 9) - 0.5) * 2 * at(ROLL, p.m) * smooth(0, 20, out) : 0
+      return p.line(u) + drop + roll
+    }
     for (let x = 0; x < CW; x++) {
-      const ux = unit(x)
+      const ux = unitX(x)
       const line =
-        p.line(ux) +
+        lineAt(ux) +
         (noise(ux / 3.4, p.seed) - 0.5) * 2 * p.rough +
         (noise(ux / 1.1, p.seed + 5) - 0.5) * p.rough
-      const fall = clamp((p.line(ux + 5) - p.line(ux - 5)) / 10, -1, 1)
+      const fall = clamp((lineAt(ux + 5) - lineAt(ux - 5)) / 10, -1, 1)
       const end = p.m === M.BANK ? SH : WATER
-      for (let y = Math.max(0, Math.round(line * K)); y < end; y++) {
-        const d = unit(y) - line
+      for (let y = Math.max(0, Math.round(line * K) + frame.fy); y < end; y++) {
+        const d = unitY(y) - line
         const h = height(ux, d, fall)
         const slope = (height(ux - 0.7, d, fall) - height(ux + 0.7, d, fall)) * 2.1 * p.relief
         let n = slope + fall * 0.55
@@ -730,7 +782,7 @@ function buildLand({ planes, draw }: Scenery): Land {
           n += side * 0.75
           b += 0.22 - gap * 0.6
         }
-        if (p.snow && unit(y) < p.snow + (noise(ux / 1.4, p.seed) - 0.5) * 12) b = 2.35 + (h - 0.5) * 0.9
+        if (p.snow && unitY(y) < p.snow + (noise(ux / 1.4, p.seed) - 0.5) * 12) b = 2.35 + (h - 0.5) * 0.9
         const i = y * CW + x
         mat[i] = p.m
         base[i] = b
@@ -740,7 +792,7 @@ function buildLand({ planes, draw }: Scenery): Land {
     }
   }
   const land = { mat, base, turn, crest, lamps, most }
-  draw?.(createPen(land))
+  draw?.(createPen(land, frame))
   return land
 }
 
@@ -749,14 +801,7 @@ function buildLand({ planes, draw }: Scenery): Land {
  * -----------------------------------------------------------------------------------------------*/
 
 // x at 13:00, base row, drift (units an hour), scale, seed.
-const CLOUDS = (
-  [
-    [22, 33, 3, 0.42, 3],
-    [104, 47.5, 2.2, 0.5, 9],
-    [-22, 46, 3.4, 0.45, 21],
-    [152, 36, 2.6, 0.4, 12],
-  ] as [number, number, number, number, number][]
-).map(([x, y, drift, s, seed]) => {
+const cloudOf = ([x, y, drift, s, seed]: [number, number, number, number, number]) => {
   const r = random(seed)
   const n = 7
   const puffs: RGB[] = [] // x, y, radius
@@ -781,7 +826,15 @@ const CLOUDS = (
     ])
   }
   return { x, y, drift, s, seed, puffs }
-})
+}
+const CLOUDS = (
+  [
+    [22, 33, 3, 0.42, 3],
+    [104, 47.5, 2.2, 0.5, 9],
+    [-22, 46, 3.4, 0.45, 21],
+    [152, 36, 2.6, 0.4, 12],
+  ] as [number, number, number, number, number][]
+).map(cloudOf)
 
 // A drawn bolt: straight runs, hard kicks, tapering to the ridge. Cells as x, y, width.
 const BOLT = (() => {
@@ -822,10 +875,31 @@ export interface SceneState {
 
 const built = new Map<string, Land>()
 
-export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAIN }) {
+export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAIN }, frame: Frame = CARD) {
   // The land is the same on every card with the same view, so a page full of them builds it once.
-  const land = built.get(scenery.id) ?? buildLand(scenery)
-  built.set(scenery.id, land)
+  const card = frame === CARD
+  const land = (card && built.get(scenery.id)) || buildLand(scenery, frame)
+  if (card) built.set(scenery.id, land)
+  const { W: CW, H: SH, whole: CH, fx, fy } = frame
+  const { WATER, left, right, bottom, unitX, unitY, skyY, fromSky } = measures(frame)
+  const across = right - left
+  /** Quantas vezes o quadro é maior que o cartão: para chuva, neve e estrelas. */
+  const more = Math.min(3, (CW * SH) / (CARD.W * CARD.H))
+  const clouds = [...CLOUDS]
+  if (!card)
+    for (let y = 44, j = 0; y > -fy / K + 6; y -= 21, j++)
+      for (let x = Math.floor(left / 58) * 58, i = 0; x < right + 40; x += 58, i++) {
+        // No miolo já há as nuvens do cartão.
+        if (y > 26 && x > -40 && x < 160) continue
+        const a = hash(x, j + 40)
+        clouds.push(cloudOf([x + a * 34, y - hash(x, j + 41) * 12, 2.2 + a * 1.4, 0.4 + hash(x, j + 42) * 0.32, 60 + i * 7 + j]))
+      }
+  /** O lugar da lua. No quadro grande ela cruza mais céu e fica longe dos números. */
+  const moonIn = (H: number): Body => {
+    const b = moonAt(H)
+    if (card) return b
+    return { ...b, x: lerp(Math.max(left + 70, 46), right - 16, (b.x - 14) / 74), y: fromSky(b.y) }
+  }
   const { mat, base, turn, crest, lamps, most } = land
   /** Lamps that are on, and what the water makes of them. */
   const lampOn = new Uint8Array(CW * SH)
@@ -844,25 +918,25 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
   }
   const idx = new Uint8Array(CW * CH)
   const r = random(77)
-  const stars = Array.from({ length: 110 }, () => ({
+  const stars = Array.from({ length: Math.round(110 * more) }, () => ({
     x: Math.floor(r() * CW),
-    y: Math.floor(r() * 52 * K),
+    y: Math.floor(r() * (52 * K + fy)),
     m: r(),
     ph: r(),
   }))
-  const drops = Array.from({ length: 400 }, (_, i) => ({
-    x: ((i * 0.61803) % 1) * (CW + 40 * K),
+  const drops = Array.from({ length: Math.round(400 * more) }, (_, i) => ({
+    x: ((i * 0.61803) % 1) * (card ? CW + 40 * K : CW + 14 * K + SH * 0.34),
     y: r() * SH,
     v: (74 + r() * 24) * K,
     near: r() > 0.55,
   }))
   const rings = Array.from({ length: 32 }, (_, i) => ({
-    x: 4 + ((i * 0.61803) % 1) * (UNITS - 8),
-    y: SHORE + 3 + ((i + r()) / 32) * 31,
+    x: left + 4 + ((i * 0.61803) % 1) * (across - 8),
+    y: SHORE + 3 + ((i + r()) / 32) * (bottom - SHORE - 6),
     ph: r(),
     per: 0.6 + r() * 0.3,
   }))
-  const flakes = Array.from({ length: 420 }, (_, i) => ({
+  const flakes = Array.from({ length: Math.round(420 * more) }, (_, i) => ({
     x: ((i * 0.61803) % 1) * CW,
     y: r() * SH,
     v: (7 + r() * 9) * K,
@@ -881,7 +955,7 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
     const { storm: sto, rain, snow, wind, fog } = day.levels(h)
     // Discs move a whole cell at a time, so they stay round.
     const snap = (b: Body) => ({ x: Math.round(b.x * K) / K, y: Math.round(b.y * K) / K, up: b.up })
-    const moon = snap(moonAt(H))
+    const moon = snap(moonIn(H))
     const night = nightAt(H)
     // A little mist lies on the lake through every night.
     const mist = Math.max(fog, 0.15 * (H > 8.4 ? smooth(8.4, 24, H) : 1 - smooth(4.6, 6.4, H)))
@@ -926,11 +1000,12 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
         warm.fill(0)
         for (let i = 0; i < WATER * CW; i++) lampOn[i] = (lamps[i] as number) < on ? 1 : 0
         for (let y = 0; y < WATER; y++) {
-          const uy = unit(y)
-          const v = clamp((uy - 14) / 42, 0, 1)
+          const uy = unitY(y)
+          const up = skyY(uy)
+          const v = clamp((up - 14) / 42, 0, 1)
           const sky = lerp(top, horizon, v ** (curve * 0.82))
           for (let x = 0; x < CW; x++) {
-            const ux = unit(x)
+            const ux = unitX(x)
             const i = y * CW + x
             const m = mat[i] as number
             const b = base[i] as number
@@ -939,9 +1014,9 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
             let w = 0
             // Where the light comes in, the sky blushes low on that side.
             if (m === M.SKY && lit > 0.02 && Math.abs(lx) > 0.05) {
-              const away = lx < 0 ? ux : UNITS - ux
-              const blush = Math.exp(-away / halo) * glow * skyOn * Math.abs(lx) * daylight
-              o += blush * 0.5 * smooth(10, 50, uy)
+              const away = lx < 0 ? ux - left : right - ux
+              const blush = Math.exp((-away * UNITS) / across / halo) * glow * skyOn * Math.abs(lx) * daylight
+              o += blush * 0.5 * smooth(10, 50, up)
               w = blush * 0.72 * smooth(38, 72, uy)
             }
             if (m === M.SKY) {
@@ -985,7 +1060,7 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
             if (murk > 0) {
               const deep = m === M.SKY ? 0.62 : m === M.DIST ? 0.9 : m === M.RANGE ? 0.82 : m === M.HERO ? 0.66 : m === M.FARCITY ? 0.8 : m === M.CITY ? 0.5 : 0.3
               const drifts = 0.72 + 0.5 * fbm((ux + h * 5) / 16, uy / 5)
-              const f = clamp(murk * deep * drifts * smooth(18, 46, uy), 0, 0.92)
+              const f = clamp(murk * deep * drifts * smooth(18, 46, up), 0, 0.92)
               o = lerp(o, mistTone, f)
               w *= 1 - f
             }
@@ -997,18 +1072,18 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
 
         // Fair weather clouds, sliding with the hour.
         if (fair > 0.01)
-          for (const c of CLOUDS) {
+          for (const c of clouds) {
             const ox = c.x + (h - 13) * c.drift
-            const x0 = Math.max(0, Math.floor((ox - 25 * c.s) * K))
-            const x1 = Math.min(CW - 1, Math.ceil((ox + 25 * c.s) * K))
-            const y0 = Math.max(0, Math.floor((c.y - 9 * c.s) * K))
+            const x0 = Math.max(0, Math.floor((ox - 25 * c.s) * K) + fx)
+            const x1 = Math.min(CW - 1, Math.ceil((ox + 25 * c.s) * K) + fx)
+            const y0 = Math.max(0, Math.floor((c.y - 9 * c.s) * K) + fy)
             const topLit = lerp(cloud, cloud - 0.9, sto)
-            for (let y = y0; y <= Math.min(WATER - 1, Math.round(c.y * K)); y++) {
-              const ly = (unit(y) - c.y) * 2 // flat, twice as wide as they are tall
+            for (let y = y0; y <= Math.min(WATER - 1, Math.round(c.y * K) + fy); y++) {
+              const ly = (unitY(y) - c.y) * 2 // flat, twice as wide as they are tall
               for (let x = x0; x <= x1; x++) {
                 const i = y * CW + x
                 if ((mat[i] as number) !== M.SKY) continue
-                const px = unit(x) - ox
+                const px = unitX(x) - ox
                 let best = 0
                 let shade = 0
                 for (const p of c.puffs) {
@@ -1039,20 +1114,20 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
             const w = k === 0 ? 7.2 : k === 1 ? 10.5 : 14
             const drift = h * (3 + k * 3)
             for (let x = 0; x < CW; x++) {
-              const ux = unit(x)
+              const ux = unitX(x)
               const q = (ux + drift) / w + k * 1.7
               const belly =
                 Math.sqrt(Math.abs(Math.sin(q + Math.sin(q * 0.37) * 1.2))) * (3 + k * 1.2)
               const rag =
                 (noise((ux + drift) / 20, 2 + k) - 0.5) * 12 +
                 (noise((ux + drift) / 1.8, 8 + k) - 0.5) * 1.6
-              const bottom = bot0 + belly + rag
-              for (let y = 0; y < Math.min(WATER, bottom * K); y++) {
+              const low = bot0 + belly + rag
+              for (let y = 0; y < Math.min(WATER, fromSky(low) * K + fy); y++) {
                 const i = y * CW + x
                 if ((mat[i] as number) !== M.SKY) continue
-                const uy = unit(y)
+                const uy = unitY(y)
                 const roll = fbm((ux + drift) / 10, uy / 4 + k * 5)
-                let o = dark + (roll - 0.45) * 0.75 + smooth(9, 0, bottom - uy) * 0.62
+                let o = dark + (roll - 0.45) * 0.75 + smooth(9, 0, low - skyY(uy)) * 0.62
                 o += flash * (0.5 + roll * 0.9)
                 tone[i] = lerp(tone[i] as number, o, smooth(0, 0.3, sto))
                 warm[i] = (warm[i] as number) * (1 - smooth(0, 0.3, sto))
@@ -1061,11 +1136,11 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
           }
           // Rain shafts lean across the far slopes.
           if (rain > 0.02)
-            for (let y = 42 * K; y < WATER; y++)
+            for (let y = Math.max(0, 42 * K + fy); y < WATER; y++)
               for (let x = 0; x < CW; x++) {
                 const i = y * CW + x
                 if ((mat[i] as number) !== M.SKY) continue
-                const q = Math.sin((unit(x) + unit(y) * 0.5 + h * 9) / 8.5)
+                const q = Math.sin((unitX(x) + unitY(y) * 0.5 + h * 9) / 8.5)
                 if (q > 0.1)
                   tone[i] =
                     (tone[i] as number) +
@@ -1079,10 +1154,10 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
       const starry = Math.max(night, 0.3 * (1 - smooth(6.5, 9, H) * (1 - smooth(17, 19, H)))) * clamp(1 - sto * 1.3, 0, 1) * (1 - fog * 0.6)
       if (starry > 0.02)
         for (const s of stars) {
-          const ux = unit(s.x)
-          const uy = unit(s.y)
+          const ux = unitX(s.x)
+          const uy = unitY(s.y)
           // None under the type, and none in the moon's own light.
-          if (uy < 25 && ux < 46) continue
+          if (card && uy < 25 && ux < 46) continue
           const i = s.y * CW + s.x
           if ((mat[i] as number) !== M.SKY || s.m > starry * 1.15 - 0.1) continue
           if (Math.hypot(ux - moon.x, uy - moon.y) < moonR + 3) continue
@@ -1092,12 +1167,12 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
 
       // Mist lies on the far shore.
       if (mist > 0.02)
-        for (let y = 52 * K; y < WATER; y++) {
-          const uy = unit(y)
+        for (let y = Math.max(0, 52 * K + fy); y < WATER; y++) {
+          const uy = unitY(y)
           for (let x = 0; x < CW; x++) {
             const i = y * CW + x
             if ((mat[i] as number) >= M.BANK) continue
-            const ux = unit(x)
+            const ux = unitX(x)
             const shore = Math.exp(-(((uy - 67) / 3.2) ** 2)) * 0.85
             const above = Math.exp(-(((uy - 60 - Math.sin(ux / 17) * 1.5) / 2) ** 2)) * 0.5
             const n = 0.55 + 0.6 * fbm((ux + h * 5) / 12, uy / 2.5)
@@ -1110,29 +1185,30 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
       // The lake.
       const lightX = moon.x
       const lightK = moon.up ? night * 0.95 * (1 - sto) * glitter : 0
+      const squeeze = Math.min(1.55, (WATER - 1) / (SH - WATER))
       for (let y = WATER; y < SH; y++) {
         const n = y - WATER // rows of cells
         const d = n / K
         const u = n / (SH - WATER)
-        const amp = (0.4 + d * 0.085) * (1 + wind * 0.9)
+        const amp = (0.4 + u * 37 * 0.085) * (1 + wind * 0.9)
         const row = n + (Math.floor(t * 2.5 + 1e-6) % 24)
         const wob =
           Math.sin(d * 1.15 + t * 5.235) * 0.6 +
           Math.sin(d * 0.47 - t * 2.618 + 1) * 0.9 +
           Math.sin(n * 1.9 + t * 5.235) * 0.45
         // The reflection is squeezed, so the whole sky fits.
-        const sy = clamp(WATER - 1 - Math.round(n * 1.55), 0, WATER - 1)
+        const sy = clamp(WATER - 1 - Math.round(n * squeeze), 0, WATER - 1)
         for (let x = 0; x < CW; x++) {
           const i = y * CW + x
           if ((mat[i] as number) !== M.WATER) {
             // The near slope, sinking into the dark of the strip.
-            const sink = smooth(SH, SH - 9 * K, y)
+            const sink = card ? smooth(SH, SH - 9 * K, y) : 1
             const o = (base[i] as number) * gain + white * (crest[i] as number) * 1.1 - (1 - sink) * 0.8
             tone[i] = o + flash * 0.3 * sink
             warm[i] = litBy(i, 2) * sink * 0.9
             continue
           }
-          const ux = unit(x)
+          const ux = unitX(x)
           const chop =
             Math.sin(ux * 0.33 + d * 0.9 + t * 2.618) * 0.5 +
             Math.sin(ux * 0.17 - d * 0.6 - t * 5.235) * 0.5
@@ -1147,8 +1223,8 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
             Math.sin(d * 2.1 + ux * 0.05 + t * 2.618) * 0.12
           if (glint > 0.76 - wind * 0.1) {
             // On the side of the light, glints catch it.
-            const away = lx < 0 ? ux : UNITS - ux
-            w += Math.exp(-away / 34) * strike * Math.abs(lx) * glow * 1.3
+            const away = lx < 0 ? ux - left : right - ux
+            w += Math.exp((-away * UNITS) / across / 34) * strike * Math.abs(lx) * glow * 1.3
             o += 0.42 * (1 - rain * 0.7)
           } else if (glint < 0.2) {
             o -= 0.27 * (1 - rain * 0.7)
@@ -1156,7 +1232,7 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
           }
           // The light's broken path.
           if (lightK > 0.02) {
-            const dx = Math.abs(ux - lightX + wob * 1.2) / (2.2 + d * 0.4)
+            const dx = Math.abs(ux - lightX + wob * 1.2) / (2.2 + u * 37 * 0.4)
             if (dx < 1.5) {
               const band = Math.sin(n * (1.9 - u * 0.5) - t * 5.235 + Math.sin(ux * 0.8 + d) * 1.2)
               const kk = (1.35 - dx) * lightK
@@ -1181,22 +1257,22 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
       for (const p of rings.slice(0, Math.round(rings.length * rain))) {
         const cycle = Math.floor(rainT / p.per + p.ph)
         const a = (rainT / p.per + p.ph) % 1
-        const cx = (p.x + cycle * 37) % UNITS
-        const near = (p.y - SHORE) / 34
+        const cx = left + ((p.x - left + cycle * 37) % across)
+        const near = (p.y - SHORE) / (bottom - SHORE - 3)
         const rx = (0.8 + a * (2.2 + near * 6)) * K
         const ry = rx * (0.26 + near * 0.1)
         const steps = Math.ceil(rx * 5)
         for (let q = 0; q < steps; q++) {
           const an = (q / steps) * Math.PI * 2
-          const x = Math.round(cx * K + Math.cos(an) * rx)
-          const y = Math.round(p.y * K + Math.sin(an) * ry)
+          const x = Math.round(cx * K + fx + Math.cos(an) * rx)
+          const y = Math.round(p.y * K + fy + Math.sin(an) * ry)
           if (x < 0 || x >= CW || y < WATER + 2 || y >= SH) continue
           const i = y * CW + x
           if ((mat[i] as number) === M.WATER) tone[i] = Math.max(tone[i] as number, 3.2 - a * 1.5)
         }
         if (a < 0.2) {
-          const x = Math.round(clamp(cx * K, 1, CW - 2))
-          const y = Math.round(p.y * K) - (a < 0.1 ? 4 : 2)
+          const x = Math.round(clamp(cx * K + fx, 1, CW - 2))
+          const y = Math.round(p.y * K) + fy - (a < 0.1 ? 4 : 2)
           tone[y * CW + x] = 3
           tone[(y + 1) * CW + x] = 3
           tone[(y + 1) * CW + x + (a < 0.1 ? 1 : -1)] = 2.6
@@ -1220,7 +1296,7 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
       }
 
     // Nothing falls over the type: the place name on the left, the temperature on the right.
-    const clear = (x: number) => (x > 74 * K ? 41 : 25) * K
+    const clear = (x: number) => card ? (x > 74 * K ? 41 : 25) * K : 0
     if (rain > 0.02)
       for (const p of drops.slice(0, Math.round(drops.length * rain))) {
         const y = Math.floor((p.y + rainT * p.v) % SH)
@@ -1249,11 +1325,21 @@ export function createScene(scenery: Scenery = { id: "mountain", planes: MOUNTAI
 
     if (bolt)
       for (let q = 0; q < BOLT.length; q += 3)
-        for (let k = 0; k < at(BOLT, q + 2); k++) idx[at(BOLT, q + 1) * CW + at(BOLT, q) + k] = 8
+        for (let k = 0; k < at(BOLT, q + 2); k++) {
+          const x = at(BOLT, q) + fx + k
+          const y = at(BOLT, q + 1) + fy
+          if (x >= 0 && x < CW && y >= 0) idx[y * CW + x] = 8
+        }
     idx.fill(0, SH * CW)
   }
 
-  return { idx, render }
+  /** De onde vem a luz, em células: é dali que as tintas novas se espalham. */
+  const light = (H: number) => {
+    const b = H > 5 && H < 20.6 ? sunAt(H) : moonIn(H)
+    const x = !card && H > 5 && H < 20.6 ? lerp(left, right, b.x / UNITS) : b.x
+    return { x: x * K + fx, y: b.y * K + fy }
+  }
+  return { idx, render, light }
 }
 
 /* -------------------------------------------------------------------------------------------------
