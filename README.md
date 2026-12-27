@@ -31,6 +31,8 @@ Para ver várias horas numa imagem só:
 node scripts/sheet.ts sheet.png clear:7:rio,clear:18.8:rio,storm:16:rio
 ```
 
+A imagem que aparece ao compartilhar o link (`public/share.png`) sai de `node scripts/share.ts`.
+
 ## Origem
 
 Derivado do componente [Pixel weather](https://chatcn.dev/docs/components/pixel-weather), do chatcn, de @AadiChowdhury7. A licença dele não é open source: leia o [NOTICE.md](NOTICE.md) antes de reutilizar o código. Dados do tempo por Open-Meteo.com (CC BY 4.0).
