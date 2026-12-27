@@ -2,6 +2,8 @@
 
 A previsão do tempo em pixel art. Arraste pelas horas: a luz, o céu, o clima e as cores acompanham o dia.
 
+**Ver no navegador:** https://saulofilho.github.io/CLIMAX/
+
 ![Nove cidades em horas e climas diferentes](docs/cidades.png)
 
 - **Previsão real** de qualquer cidade, pelo [Open-Meteo](https://open-meteo.com/), sem chave.
