@@ -4,10 +4,14 @@ A previsão do tempo em pixel art. Arraste pelas horas: a luz, o céu, o clima e
 
 **Ver no navegador:** https://saulofilho.github.io/CLIMAX/
 
-![Nove cidades em horas e climas diferentes](docs/cidades.png)
+![Capitais, estados e países em horas e climas diferentes](docs/cidades.png)
 
 - **Previsão real** de qualquer cidade, pelo [Open-Meteo](https://open-meteo.com/), sem chave.
-- **Cenas próprias** para São Paulo, Rio de Janeiro, Brasília, Salvador, Recife, Belo Horizonte, Porto Alegre, Curitiba e Tóquio. O resto do mundo mostra a montanha.
+- **Uma cena para cada lugar**, 114 ao todo:
+  - as 27 capitais brasileiras e Tóquio têm a sua;
+  - as outras cidades do Brasil mostram a cena do estado: Campinas mostra o interior paulista, Ouro Preto as igrejas de Minas;
+  - as cidades de fora mostram o país. São 46 países com cena própria; os demais dividem 14 cenas de região, como savana, Alpes e Caribe.
+- As cenas são composições: os marcos aparecem juntos, não na posição real.
 - **Tela inteira:** a cena se abre para os lados e para cima, do celular em pé ao monitor largo, e a curva da temperatura fica embaixo.
 - **Tudo é código:** um canvas 2D, dez tintas e um dithering ordenado 8×8. Não há imagens.
 
@@ -30,7 +34,11 @@ Abre em http://localhost:9603.
 
 ## Onde mexer
 
-- `src/cities.ts`: as cenas de cada cidade.
+- `src/places.ts`: que cena cada lugar mostra.
+- `src/cities.ts` e `src/capitals.ts`: as capitais e Tóquio.
+- `src/states.ts`: os 26 estados.
+- `src/countries.ts`: os países e as regiões que cobrem os demais.
+- `src/parts.ts`: as peças comuns, como igreja, coqueiro, ponte e pirâmide.
 - `src/scene.ts`: paletas, luz, água, clima e dithering.
 - `src/WeatherView.tsx` e `src/TideView.tsx`: as duas abas. A curva do dia, comum a elas, está em `src/DayCurve.tsx`.
 - `src/openMeteo.ts`: previsão e busca de cidade.
@@ -39,6 +47,8 @@ Para ver várias horas numa imagem só:
 
 ```bash
 node scripts/sheet.ts sheet.png clear:7:rio,clear:18.8:rio,storm:16:rio
+# estados são uf-xx e países pais-xx
+node scripts/sheet.ts sheet.png clear:18.3:uf-mg,clear:21:pais-fr
 # em tela inteira: colunas, largura e altura em células
 node scripts/sheet.ts sheet.png clear:18.8:rio 1 427 267
 ```

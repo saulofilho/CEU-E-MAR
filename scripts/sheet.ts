@@ -1,5 +1,5 @@
 // Folha de contato: node scripts/sheet.ts saida.png clear:7,clear:19:rio,storm:16:sao-paulo [colunas] [largura altura]
-import { CITIES } from "../src/cities.ts"
+import { SCENES } from "../src/places.ts"
 import { writePng } from "./png.ts"
 import { CW, createDay, createScene, frameOf, paletteAt, SH, type PixelWeatherCondition } from "../src/scene.ts"
 
@@ -16,7 +16,7 @@ const W = cols * (w * Z + gap) + gap
 const H = rows * (h0 * Z + gap) + gap
 const rgb = Buffer.alloc(W * H * 3, 20)
 shots.forEach(([condition, hour, city], n) => {
-  const scene = createScene(CITIES.find((c) => c.id === city), frame)
+  const scene = createScene(SCENES.find((c) => c.id === city), frame)
   const h = Number(hour)
   const day = createDay(Array.from({ length: 24 }, () => ({ temp: 10, condition })))
   const P = paletteAt(day, h)

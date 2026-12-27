@@ -6,6 +6,8 @@ export interface Place {
   name: string
   /** Estado e país, para distinguir cidades de mesmo nome. */
   region: string
+  /** Código do país, com duas letras. Falta em lugares salvos por versões antigas. */
+  country?: string
   latitude: number
   longitude: number
 }
@@ -35,10 +37,11 @@ export async function searchPlaces(name: string, signal?: AbortSignal): Promise<
     signal,
   )
   return results.map(
-    (r: Place & { admin1?: string; country?: string }): Place => ({
+    (r: Place & { admin1?: string; country_code?: string }): Place => ({
       id: r.id,
       name: r.name,
       region: [r.admin1, r.country].filter(Boolean).join(", "),
+      country: r.country_code,
       latitude: r.latitude,
       longitude: r.longitude,
     }),

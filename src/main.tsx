@@ -1,8 +1,8 @@
 import { type ComponentType, type FormEvent, lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { CITIES, type City, sceneryFor } from "./cities"
 import { FORECASTS } from "./forecasts"
 import { type Forecast, getForecast, type Place, searchPlaces } from "./openMeteo"
+import { MENU, sceneryFor } from "./places"
 import { BEACHES, type BeachId } from "./praia"
 import { TideView } from "./TideView"
 import { clockOf, getTide, metres, moonOf, nearestPort, PORTS, type Tide } from "./tide"
@@ -20,7 +20,7 @@ const Card = lazy(() => import("./PixelWeather").then((m) => ({ default: m.Pixel
 const Original = origin && lazy(() => origin().then((m) => ({ default: m.PixelWeather })))
 
 const SAVED = "climax:cidade"
-const FIRST: Place = (CITIES[0] as City).place
+const FIRST: Place = (MENU.find((c) => c.id === "sao-paulo") as (typeof MENU)[number]).place
 const REFRESH = 30 * 60 * 1000
 
 function savedPlace(): Place {
@@ -252,6 +252,7 @@ function App() {
   }, [])
 
   const scenery = sceneryFor(place)
+  const listed = MENU.find((c) => c === scenery && c.place.name === place.name)
   const header = (
     <header>
       <h1>CLIMAX</h1>
@@ -390,14 +391,14 @@ function App() {
       <label>
         <span className="so-leitor">Cidade</span>
         <select
-          value={scenery?.place.name === place.name ? scenery.id : ""}
+          value={listed?.id ?? ""}
           onChange={(e) => {
-            const c = CITIES.find((q) => q.id === e.target.value)
+            const c = MENU.find((q) => q.id === e.target.value)
             if (c) pick(c.place)
           }}
         >
-          {scenery?.place.name !== place.name && <option value="">{place.name}</option>}
-          {CITIES.map((c) => (
+          {!listed && <option value="">{place.name}</option>}
+          {MENU.map((c) => (
             <option key={c.id} value={c.id}>
               {c.place.name}
             </option>

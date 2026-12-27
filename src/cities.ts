@@ -1,72 +1,13 @@
 // Um cenário por cidade. Medidas em unidades: 138 de largura, a água começa em 71.
 // O nome fica no alto à esquerda (até y 25) e a temperatura à direita (x 79 a 135, até y 41).
-import { hash, M, MOUNTAIN, type Pen, type Plane, ridge, type Scenery } from "./scene.ts"
+import {
+  araucaria, bank, church, flood, land, lattice, palm, promenade, row, shape, townhouse, trees,
+} from "./parts.ts"
+import { hash, M, type Scenery } from "./scene.ts"
 import type { Place } from "./openMeteo.ts"
 
 export interface City extends Scenery {
   place: Place
-}
-
-const SHORE = 71
-
-/** Um plano de terra a partir de um dos da montanha, com o que muda. */
-const land = (m: number, line: number[], change: Partial<Plane> = {}): Plane => ({
-  ...(MOUNTAIN.find((p) => p.m === m) as Plane),
-  line: ridge(line),
-  ...change,
-})
-/** A margem de cá, baixa, para a cidade aparecer. */
-const bank = (line: number[], change: Partial<Plane> = {}) =>
-  land(M.BANK, line, { relief: 0.9, ...change })
-
-/** Uma fileira de prédios sorteados. `roof` dá a altura média de cada ponto. */
-function row(
-  pen: Pen,
-  o: { from: number; to: number; m: number; tone: number; seed: number; roof: (x: number) => number; w?: number },
-) {
-  // Na tela inteira a fileira segue até a borda, com outro sorteio à esquerda.
-  if (o.from <= 0 && o.from > pen.left) row(pen, { ...o, from: pen.left, to: o.from, seed: o.seed + 400 })
-  const to = o.to >= 138 ? Math.max(o.to, pen.right) : o.to
-  let x = o.from
-  for (let n = 0; x < to; n++) {
-    const r = hash(n, o.seed)
-    const w = (o.w ?? 3) * (0.6 + r * 1.1)
-    const high = o.roof(x + w / 2) * (0.45 + hash(n, o.seed + 3) ** 1.5 * 1.05)
-    if (high > 1) {
-      const top = SHORE - high
-      pen.block({
-        x, w: w + 0.5, top, m: o.m, tone: o.tone + (hash(n, o.seed + 5) - 0.5) * 0.35,
-        turn: 0.3 + hash(n, o.seed + 7) * 0.4, windows: 0.75, seed: n + o.seed,
-      })
-      // Caixa d'água e antena.
-      if (r > 0.45) pen.block({ x: x + w * 0.3, w: w * 0.4, top: top - 1, foot: top, m: o.m, tone: o.tone, windows: 0 })
-      if (r > 0.8) pen.line([x + w / 2, top - 4, x + w / 2, top], o.m, o.tone)
-    }
-    x += w * 0.96
-  }
-}
-/** O cais: uma faixa escura entre a cidade e a água, com uma luz a cada passo. */
-function promenade(pen: Pen, from: number, to: number, step = 3) {
-  // Encostado na borda do cartão, segue até a borda do quadro.
-  if (from <= 1) from = Math.min(from, pen.left + 1 + ((from - pen.left - 1) % step))
-  if (to >= 138) to = Math.max(to, pen.right)
-  for (let x = Math.max(Math.ceil(pen.left), Math.floor(from) - 1) * 2; x < to * 2; x++)
-    for (let j = 1; j < 4; j++) pen.cell(x, SHORE * 2 - j, M.CITY, j === 3 ? 0.9 : 0.1, 0, 0)
-  for (let x = from; x < to; x += step) pen.cell(Math.round(x * 2), SHORE * 2 - 2, M.CITY, 0.6, 0, 0, 0.05)
-}
-/** Torre de treliça: duas pernas que se fecham, travessas e um mastro. */
-function lattice(pen: Pen, x: number, top: number, foot: number, half: number, m: number, lamp = 9) {
-  const h = foot - top
-  const at = (y: number) => half * ((y - top) / h) ** 1.7
-  for (let y = top; y < foot; y += 0.5) {
-    const w = at(y)
-    for (let q = 0; q < (half > 4 ? 2 : 1); q++) pen.cell(Math.round((x - w) * 2) + q, Math.round(y * 2), m, 0.45, -1.2, 1, lamp)
-    for (let q = 0; q < (half > 4 ? 2 : 1); q++) pen.cell(Math.round((x + w) * 2) - q, Math.round(y * 2), m, 0.45, 1.2, 1, lamp)
-    // Travessas em X entre as pernas.
-    const k = ((y - top) % 4) / 4
-    pen.cell(Math.round((x - w + 2 * w * k) * 2), Math.round(y * 2), m, 0.6, 0.6, 0.9, lamp)
-    pen.cell(Math.round((x + w - 2 * w * k) * 2), Math.round(y * 2), m, 0.6, -0.6, 0.9, lamp)
-  }
 }
 
 /* São Paulo: a ponte estaiada sobre o Pinheiros, o Altino Arantes, as antenas da Paulista e o Jaraguá. */
@@ -230,112 +171,6 @@ const TOKYO: City = {
     pen.block({ x: 20.8, w: 2.4, top: 44, foot: 45.5, tone: 1.7, windows: 1, seed: 7 })
     promenade(pen, 1, 138, 3)
   },
-}
-
-/* Peças que as cidades brasileiras dividem ------------------------------------------------------*/
-
-type Bit = [tone: number, n: number, open: number, lamp?: number] | null
-/** Pinta uma área célula a célula. A função recebe unidades e devolve nada onde não há desenho. */
-function shape(pen: Pen, x0: number, x1: number, y0: number, y1: number, m: number, at: (x: number, y: number) => Bit) {
-  for (let y = Math.round(y0 * 2); y < Math.round(y1 * 2); y++)
-    for (let x = Math.round(x0 * 2); x < Math.round(x1 * 2); x++) {
-      const b = at(x / 2 + 0.25, y / 2 + 0.25)
-      if (b) pen.cell(x, y, m, ...b)
-    }
-}
-/** Luz de baixo para cima: forte no pé, rala no alto. `t` vai de 0 no pé a 1 no alto. */
-const flood = (x: number, y: number, t: number) => (hash(Math.round(x * 2), Math.round(y * 2)) > t ? 0.02 : 9)
-
-/** Um sobrado: fachada, janelas em pé e telhado de duas águas ou platibanda. */
-function townhouse(pen: Pen, x: number, w: number, top: number, foot: number, seed: number, tone = 1.5) {
-  const pitched = hash(seed, 3) > 0.4
-  shape(pen, x, x + w, top - 2, foot, M.CITY, (px, py) => {
-    const u = (px - x) / w
-    if (py < top) {
-      const rise = pitched ? 2 * (1 - Math.abs(u - 0.5) * 2) : 1
-      return top - py < rise ? [pitched ? 0.5 : tone + 0.7, u < 0.5 ? -1 : 1, 1.1] : null
-    }
-    const col = Math.floor((px - x) * 2) % 4 >= 2
-    const row = Math.floor((py - top) * 2) % 7
-    if (py < top + 0.5) return [2.8, 0, 0]
-    const window = col && row > 2 && row < 6 && px < x + w - 0.9
-    const edge = px > x + w - 0.6
-    return [edge ? 0.3 : window ? 0.2 : tone, u < 0.5 ? -0.7 : 0.7, 0.85 - (py - top) * 0.05, window && hash(seed + Math.floor((py - top) / 3.5), Math.floor((px - x) / 2)) > 0.3 ? hash(seed + Math.floor((py - top) / 3.5), Math.floor((px - x) / 2) + 50) : 9]
-  })
-}
-/** Igreja barroca de frente: duas torres, frontão no meio. */
-function church(pen: Pen, x: number, foot: number, size: number, tone = 1.05) {
-  const h = size
-  for (const s of [-1, 1]) {
-    pen.block({ x: x + s * h * 0.42 - h * 0.13, w: h * 0.26, top: foot - h, foot, tone, windows: 0 })
-    pen.dome(x + s * h * 0.42, foot - h, h * 0.13, h * 0.16, M.CITY, 0.8)
-    pen.line([x + s * h * 0.42, foot - h * 1.28, x + s * h * 0.42, foot - h * 1.1], M.CITY, 0.8)
-    pen.cell(Math.round((x + s * h * 0.42) * 2), Math.round((foot - h * 0.8) * 2), M.CITY, 0.1, 0, 0, 0.02)
-  }
-  shape(pen, x - h * 0.3, x + h * 0.3, foot - h * 0.95, foot, M.CITY, (px, py) => {
-    const u = Math.abs(px - x) / (h * 0.3)
-    // Frontão em degraus curvos, como nas igrejas do século 18.
-    const line = foot - h * (u < 0.3 ? 0.8 + 0.06 * Math.sqrt(1 - (u / 0.3) ** 2) : u < 0.65 ? 0.72 - (u - 0.3) * 0.12 : 0.6)
-    if (py < line) return null
-    if (py < line + 0.9) return [2.8, px < x ? -1 : 1, 1.1]
-    if (py > foot - h * 0.6 && py < foot - h * 0.6 + 0.5) return [2.8, 0, 0]
-    const sill = py > foot - h * 0.5 && py < foot - h * 0.36
-    const door = (u < 0.22 && py > foot - h * 0.26) || (sill && (u < 0.16 || (u > 0.45 && u < 0.75)))
-    return [door ? 0.1 : tone, px < x ? -0.6 : 0.6, 0.9, door ? 0.02 : flood(px, py, 0.55 + (foot - py) / h)]
-  })
-}
-/** Coqueiro: tronco com barriga de vento e folhas que caem. */
-function palm(pen: Pen, x: number, foot: number, h: number, lean = 1) {
-  const tx = x + lean
-  pen.line([x, foot, x + lean * 0.35, foot - h * 0.5, tx, foot - h], M.CITY, 0.35)
-  for (const [dx, dy] of [[-3, 1.6], [-2.6, -0.4], [-1.2, -1.5], [1.2, -1.5], [2.6, -0.4], [3, 1.6]] as const)
-    pen.line([tx, foot - h, tx + dx * 0.55, foot - h + dy * 0.5 - 0.5, tx + dx, foot - h + dy], M.CITY, 0.3)
-}
-/** Araucária: tronco reto e a copa em taça, galhos curvos com um tufo na ponta. */
-function araucaria(pen: Pen, x: number, foot: number, h: number) {
-  const top = foot - h
-  const thick = h > 22 ? 0.75 : 0.5
-  shape(pen, x - thick, x + thick, top + 1, foot, M.CITY, (px) => [0.3, px < x ? -1 : 1, 0.62])
-  const tuft = (cx: number, cy: number, rx: number, ry: number) =>
-    shape(pen, cx - rx, cx + rx, cy - ry, cy + ry * 0.6, M.CITY, (px, py) => {
-      const u = (px - cx) / rx
-      const leaf = hash(Math.round(px * 2), Math.round(py * 2))
-      if (Math.abs(u) > 1 || py < cy - ry * Math.sqrt(1 - u * u) || py > cy + ry * 0.6 * (1 - u * u) + leaf * 0.5) return null
-      return [0.2 + leaf * 0.5, u * 0.9 + (leaf - 0.5) * 0.7, py < cy - ry * 0.3 ? 1.05 : 0.5]
-    })
-  // Galhos de baixo mais compridos, todos subindo para a mesma altura: a copa em taça.
-  for (let k = 5; k >= 0; k--) {
-    const r = h * (0.1 + k * 0.042)
-    const from = top + h * (0.05 + k * 0.05)
-    const tip = top + h * (0.015 + k * 0.028)
-    for (const s of [-1, 1]) {
-      pen.line([x, from + r * 0.3, x + s * r * 0.6, from + r * 0.22, x + s * r, tip], M.CITY, 0.25)
-      tuft(x + s * r, tip, h * 0.085, h * 0.05)
-    }
-  }
-  tuft(x, top + h * 0.02, h * 0.1, h * 0.05)
-}
-/** Copas arredondadas em fila, para parques e praças. */
-function trees(pen: Pen, from: number, to: number, h: number, seed: number) {
-  if (from <= 0) from = Math.min(from, pen.left)
-  if (to >= 138) to = Math.max(to, pen.right)
-  shape(pen, from, to, SHORE - h * 1.6, SHORE - 1, M.CITY, (x, y) => {
-    const n = Math.floor(x / 4)
-    let best = 9
-    let side = 0
-    for (let k = n - 1; k <= n + 1; k++) {
-      const r = h * (0.55 + hash(k, seed) * 0.5)
-      const cx = (k + 0.3 + hash(k, seed + 1) * 0.4) * 4
-      const d = Math.hypot((x - cx) / (r * 0.95), (y - (SHORE - r * 0.75)) / r)
-      if (d < best) {
-        best = d
-        side = (x - cx) / r
-      }
-    }
-    if (best > 1 && y < SHORE - 1.5) return null
-    const leaf = hash(Math.round(x * 2), Math.round(y * 2) + seed)
-    return [0.3 + leaf * 0.45, side + (leaf - 0.5) * 0.9, 0.95 - (y - (SHORE - h * 1.2)) * 0.09]
-  })
 }
 
 /* Salvador: a cidade alta na escarpa, o Elevador Lacerda, o Mercado Modelo e o Forte São Marcelo. */
@@ -612,13 +447,3 @@ const CURITIBA: City = {
 export const CITIES: City[] = [
   SAO_PAULO, RIO, BRASILIA, SALVADOR, RECIFE, BELO_HORIZONTE, PORTO_ALEGRE, CURITIBA, TOKYO,
 ]
-
-/** O cenário de quem está a até 35 km de uma cidade desenhada. Fora disso, a montanha. */
-export function sceneryFor(p: { latitude: number; longitude: number }): City | undefined {
-  const rad = Math.PI / 180
-  return CITIES.find(({ place: c }) => {
-    const y = (c.latitude - p.latitude) * 111
-    const x = (c.longitude - p.longitude) * 111 * Math.cos(c.latitude * rad)
-    return Math.hypot(x, y) < 35
-  })
-}
