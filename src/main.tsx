@@ -1,6 +1,7 @@
 import { type ComponentType, type FormEvent, lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { FORECASTS } from "./forecasts"
+import { Install, installed } from "./Install"
 import { type Forecast, getForecast, type Place, searchPlaces } from "./openMeteo"
 import { MENU, sceneryFor } from "./places"
 import { BEACHES, type BeachId } from "./praia"
@@ -241,6 +242,24 @@ function App() {
     }
   }, [place, attempt])
 
+  // Um app instalado fica dias parado no fundo: ao voltar, ou quando a internet volta, busca de novo.
+  const savedAt = (tidal ? found?.tide?.savedAt : undefined) ?? real?.savedAt
+  const hidden = useRef(0)
+  useEffect(() => {
+    const again = () => setAttempt((n) => n + 1)
+    const turn = () => {
+      if (document.hidden) hidden.current = Date.now()
+      else if (hidden.current && Date.now() - hidden.current > REFRESH) again()
+    }
+    const online = () => (savedAt || failed || seaFailed) && again()
+    document.addEventListener("visibilitychange", turn)
+    addEventListener("online", online)
+    return () => {
+      document.removeEventListener("visibilitychange", turn)
+      removeEventListener("online", online)
+    }
+  }, [savedAt, failed, seaFailed])
+
   const pick = useCallback((p: Place) => {
     setPlace(p)
     setSample(null)
@@ -267,7 +286,14 @@ function App() {
     </header>
   )
 
-  const fullscreen = document.fullscreenEnabled && (
+  const old = savedAt && (
+    <p className="nota" role="status">
+      Sem conexão com a previsão. Estes são os dados baixados em{" "}
+      {new Date(savedAt).toLocaleString("pt-BR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}.
+    </p>
+  )
+
+  const fullscreen = !installed && document.fullscreenEnabled && (
     <button
       type="button"
       onClick={() => (document.fullscreenElement ? document.exitFullscreen() : page.current?.requestFullscreen())}
@@ -343,7 +369,9 @@ function App() {
                 Outra praia
               </button>
               {fullscreen}
+              <Install />
             </div>
+            {old}
             {found?.tide && found.at !== chosen && (
               <p className="nota" role="status">
                 {chosen.name} não tem mar. Esta é a maré de {found.at.name}, o porto mais próximo da lista.
@@ -427,6 +455,7 @@ function App() {
         </select>
       </label>
       {!compare && fullscreen}
+      <Install />
       {Original && (
         <label>
           <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
@@ -499,12 +528,16 @@ function App() {
         <div className="topo">
           {header}
           {controls}
+          {!sample && old}
           <p className="credito">{credit}</p>
         </div>
       </WeatherView>
     </main>
   )
 }
+
+// Só no site publicado: em desenvolvimento, uma cópia guardada esconderia as mudanças.
+if (import.meta.env.PROD) navigator.serviceWorker?.register("./sw.js").catch(() => {})
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>

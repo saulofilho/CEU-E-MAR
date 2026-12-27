@@ -1,5 +1,6 @@
 // A maré: nível do mar do Open-Meteo Marine (modelo SMOC, grade de ~8 km) virado em curva e tábua.
 import type { Place } from "./openMeteo"
+import { getSaved, todayAt } from "./saved"
 
 /** O modelo dá a média de cada hora com o carimbo do começo dela: o valor é do meio da hora.
  *  Medido contra as tábuas da NOAA em 9 portos: sem isto, tudo sai uns 30 min adiantado. */
@@ -26,11 +27,13 @@ export interface Tide {
   /** Meia-noite de hoje no lugar, como se fosse UTC. */
   midnight: number
   offset: number
+  /** Quando foi baixada, se a internet falhou e esta é a cópia guardada. */
+  savedAt?: number
 }
 
 export function createTide(
   sea: number[],
-  rest: { waves?: (number | null)[]; water?: (number | null)[]; midnight?: number; offset?: number } = {},
+  rest: { waves?: (number | null)[]; water?: (number | null)[]; midnight?: number; offset?: number; savedAt?: number } = {},
 ): Tide {
   const v = (i: number) => sea[Math.min(sea.length - 1, Math.max(0, i))] as number
   const raw = (h: number) => {
@@ -75,12 +78,22 @@ export function createTide(
     water: rest.water ?? [],
     midnight: rest.midnight ?? 0,
     offset: rest.offset ?? 0,
+    savedAt: rest.savedAt,
+  }
+}
+
+interface Raw {
+  utc_offset_seconds: number
+  hourly: {
+    time: string[]
+    sea_level_height_msl: (number | null)[]
+    wave_height: (number | null)[]
+    sea_surface_temperature: (number | null)[]
   }
 }
 
 /** A maré de um lugar, ou null onde não há mar por perto. */
 export async function getTide(place: Place, signal?: AbortSignal): Promise<Tide | null> {
-  const limit = AbortSignal.timeout(12_000)
   const q = new URLSearchParams({
     latitude: String(place.latitude),
     longitude: String(place.longitude),
@@ -89,18 +102,18 @@ export async function getTide(place: Place, signal?: AbortSignal): Promise<Tide 
     past_days: "1",
     forecast_days: String(DAYS + 1),
   })
-  const r = await fetch(`https://marine-api.open-meteo.com/v1/marine?${q}`, {
-    signal: signal ? AbortSignal.any([signal, limit]) : limit,
-  })
-  if (!r.ok) throw new Error(`Open-Meteo respondeu ${r.status}`)
-  const { hourly, utc_offset_seconds: offset } = await r.json()
-  const sea = hourly.sea_level_height_msl as (number | null)[]
+  const { data, savedAt } = await getSaved<Raw>(`https://marine-api.open-meteo.com/v1/marine?${q}`, signal)
+  const { hourly, utc_offset_seconds: offset } = data
+  // A tábua começa à meia-noite do dia em que foi baixada: guardada, só vale nesse dia.
+  if (savedAt && !hourly.time[PAST]?.startsWith(todayAt(offset))) throw new Error("A maré guardada é de outro dia.")
+  const sea = hourly.sea_level_height_msl
   if (!sea.every((x) => Number.isFinite(x))) return null
   return createTide(sea as number[], {
     waves: hourly.wave_height.slice(PAST, PAST + 25),
     water: hourly.sea_surface_temperature.slice(PAST, PAST + 25),
     midnight: Date.parse(`${hourly.time[PAST]}Z`),
     offset,
+    savedAt,
   })
 }
 

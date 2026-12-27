@@ -21,7 +21,13 @@ A aba **Maré** ([/#mare](https://saulofilho.github.io/CLIMAX/#mare)) ocupa a te
 
 Para ver as praias sem abrir o site: `node scripts/praias.ts praias.png coqueiros:18.5:0.4,costao:12:0.8`.
 
-O ícone (`public/icon.png`) sai de `node scripts/icon.ts`.
+Os ícones (`public/icon*.png`) saem de `node scripts/icon.ts`.
+
+## No celular
+
+O CLIMAX se instala como app, sem loja: no Android e no computador, pelo botão **Instalar**; no iPhone, em Compartilhar → Adicionar à Tela de Início. Instalado, ele abre sem internet e mostra os últimos dados baixados, dizendo de quando são. A previsão guardada vale até o dia seguinte; a maré, só no mesmo dia.
+
+O modo sem internet só existe no site compilado (`npm run build`), não em `npm run dev`.
 
 ## Rodar
 
@@ -41,7 +47,8 @@ Abre em http://localhost:9603.
 - `src/parts.ts`: as peças comuns, como igreja, coqueiro, ponte e pirâmide.
 - `src/scene.ts`: paletas, luz, água, clima e dithering.
 - `src/WeatherView.tsx` e `src/TideView.tsx`: as duas abas. A curva do dia, comum a elas, está em `src/DayCurve.tsx`.
-- `src/openMeteo.ts`: previsão e busca de cidade.
+- `src/openMeteo.ts`: previsão e busca de cidade. `src/saved.ts` guarda as últimas respostas.
+- `src/sw.js`, `src/Install.tsx` e `public/manifest.webmanifest`: o app instalável.
 
 Para ver várias horas numa imagem só:
 
