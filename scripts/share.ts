@@ -16,12 +16,13 @@ const SLICES = [
   ["tokyo", 21.5, 26],
 ] as const
 const GLYPHS: Record<string, string> = {
+  // A primeira linha de cada letra é o topo; o acento do É sobe acima dela.
   C: ".###.#...##....#....#....#...#.###.",
-  L: "#....#....#....#....#....#....#####",
-  I: "#####..#....#....#....#....#..#####",
+  E: "######....#....####.#....#....#####",
+  U: "#...##...##...##...##...##...#.###.",
+  R: "####.#...##...#####.#.#..#..#.#...#",
   M: "#...###.###.#.##.#.##...##...##...#",
   A: ".###.#...##...#######...##...##...#",
-  X: "#...##...#.#.#...#...#.#.#...##...#",
 }
 
 const day = createDay(Array.from({ length: 24 }, () => ({ temp: 10 })))
@@ -41,22 +42,31 @@ const inksAt = SLICES.map(([id, h, from], n) => {
 // As letras seguem os números do widget: passo de 5 células, traço de 7, sombra dura.
 const STEP = 5
 const PEN = 7
-const word = "CLIMAX"
+const word = "CÉU E MAR"
 const each = STEP * 4 + PEN + 7
-const x0 = Math.round((W - (each * word.length - 7)) / 2)
-for (const pass of [0, 1])
-  [...word].forEach((letter, n) => {
-    ;[...(GLYPHS[letter] as string)].forEach((c, i) => {
-      if (c !== "#") return
-      const x = x0 + n * each + (i % 5) * STEP + (pass ? 0 : 2)
-      const y = 8 + Math.floor(i / 5) * STEP + (pass ? 0 : 2)
+const SPACE = 17
+const advance = (c: string) => (c === " " ? SPACE : each)
+const x0 = Math.round((W - [...word].reduce((n, c) => n + advance(c), -7)) / 2)
+for (const pass of [0, 1]) {
+  let left = x0
+  for (const letter of word) {
+    const cells: [number, number][] = []
+    ;[...(GLYPHS[letter === "É" ? "E" : letter] ?? "")].forEach((c, i) => {
+      if (c === "#") cells.push([(i % 5) * STEP, Math.floor(i / 5) * STEP])
+    })
+    if (letter === "É") cells.push([7, -9], [11, -12], [15, -15])
+    for (const [cx, cy] of cells) {
+      const x = left + cx + (pass ? 0 : 2)
+      const y = 18 + cy + (pass ? 0 : 2)
       for (let j = 0; j < PEN; j++)
         for (let k = 0; k < PEN; k++) {
           const inks = inksAt[Math.floor((x + k) / wide)] as number[][]
           picture[(y + j) * W + x + k] = (pass ? inks[8] : inks[0]) as number[]
         }
-    })
-  })
+    }
+    left += advance(letter)
+  }
+}
 
 const rgb = Buffer.alloc(W * Z * H * Z * 3)
 for (let y = 0; y < H * Z; y++)

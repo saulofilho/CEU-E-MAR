@@ -21,7 +21,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     (async () => {
-      // Outros projetos dividem este endereço: só mexe no que é do CLIMAX.
+      // Outros projetos dividem este endereço: só mexe no que é deste.
       for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name)
       await self.clients.claim()
     })(),

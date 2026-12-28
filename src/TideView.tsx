@@ -17,6 +17,8 @@ export function TideView({
   sunset,
   hour,
   onHour,
+  when,
+  strip,
   children,
 }: {
   beach: BeachId
@@ -29,6 +31,10 @@ export function TideView({
   sunset?: string
   hour: number
   onHour: (h: number) => void
+  /** O dia na tela, quando não é hoje. */
+  when?: string
+  /** A faixa de dias. */
+  strip?: ReactNode
   children?: ReactNode
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -103,7 +109,7 @@ export function TideView({
       if (sea) {
         paintCurve(idx, W, H, sea.level, shown, { ground: INKS.INK, past: INKS.SEA + 1, line: INKS.FOAM, dot: INKS.SUN })
         // Os números, abaixo do cabeçalho.
-        const p = Math.max(2, Math.min(6, Math.round(W / 60)))
+        const p = Math.max(2, Math.min(6, Math.round(W / 60), Math.round(H / 45)))
         drawHeight(idx, W, H, sea.at(shown), Math.round(20 / zoom), Math.ceil(head / zoom), p)
         box.style.setProperty("--numero", `${p * 8 * zoom}px`)
       } else
@@ -146,18 +152,23 @@ export function TideView({
         {tide ? (
           <p>
             <strong>{label}</strong>
-            <span>{hhmm(hour)}</span>
+            <span>{[when, hhmm(hour)].filter(Boolean).join(", ")}</span>
           </p>
         ) : (
           note
         )}
       </div>
+      {tide && band > 0 && strip && (
+        <div className="faixa" style={{ bottom: band + 20 }}>
+          {strip}
+        </div>
+      )}
       {tide && band > 0 && (
         <DayCurve
           height={band}
           marks={shownExtremes.map((e) => ({ h: e.h, value: tide.level(e.h), text: clockOf(e.h) }))}
           hour={hour}
-          text={`${hhmm(hour)}, maré de ${metres(tide.at(hour))}, ${label}`}
+          text={`${when ? `${when}, ` : ""}${hhmm(hour)}, maré de ${metres(tide.at(hour))}, ${label}`}
           onHour={onHour}
         />
       )}

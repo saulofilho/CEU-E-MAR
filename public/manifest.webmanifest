@@ -1,7 +1,7 @@
 {
   "id": "/CLIMAX/",
-  "name": "CLIMAX: o tempo em pixel art",
-  "short_name": "CLIMAX",
+  "name": "CÉU E MAR: tempo e maré em pixel art",
+  "short_name": "CÉU E MAR",
   "description": "A previsão do tempo e a maré em pixel art.",
   "lang": "pt-BR",
   "start_url": "./#tempo",
@@ -11,12 +11,12 @@
   "theme_color": "#060e24",
   "categories": ["weather"],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "coqueiro-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "coqueiro-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "coqueiro-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Tempo", "url": "./#tempo", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "Maré", "url": "./#mare", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+    { "name": "Tempo", "url": "./#tempo", "icons": [{ "src": "coqueiro-192.png", "sizes": "192x192" }] },
+    { "name": "Maré", "url": "./#mare", "icons": [{ "src": "coqueiro-192.png", "sizes": "192x192" }] }
   ]
 }

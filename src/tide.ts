@@ -6,7 +6,8 @@ import { getSaved, todayAt } from "./saved"
  *  Medido contra as tábuas da NOAA em 9 portos: sem isto, tudo sai uns 30 min adiantado. */
 const MIDDLE = 0.5
 const PAST = 24
-const DAYS = 7
+/** O modelo do mar vai até uns 9 dias e meio; depois, só vêm vazios. */
+const DAYS = 9
 
 export interface Extreme {
   /** Horas desde a meia-noite de hoje, no lugar. */
@@ -16,12 +17,14 @@ export interface Extreme {
 }
 export interface Tide {
   key: string
-  /** Metros acima da maré mais baixa da semana. */
+  /** Os dias da tábua, de hoje em diante, como 2026-12-28. */
+  dates: string[]
+  /** Metros acima da maré mais baixa destes dias. */
   at: (h: number) => number
-  /** De 0, a mais baixa da semana, a 1, a mais alta. */
+  /** De 0, a mais baixa destes dias, a 1, a mais alta. */
   level: (h: number) => number
   extremes: Extreme[]
-  /** Altura das ondas e temperatura da água, por hora de hoje. */
+  /** Altura das ondas e temperatura da água, por hora, desde a meia-noite de hoje. */
   waves: (number | null)[]
   water: (number | null)[]
   /** Meia-noite de hoje no lugar, como se fosse UTC. */
@@ -45,8 +48,10 @@ export function createTide(
   }
   const STEP = 1 / 12
   const from = -12
-  const line = Array.from({ length: (DAYS * 24 + 18) / STEP }, (_, i) => raw(from + i * STEP))
-  const week = line.slice(12 / STEP, (12 + DAYS * 24) / STEP)
+  const until = sea.length - PAST
+  const days = Math.min(DAYS, Math.floor(until / 24))
+  const line = Array.from({ length: Math.round((Math.min(days * 24 + 6, until) - from) / STEP) }, (_, i) => raw(from + i * STEP))
+  const week = line.slice(12 / STEP, (12 + days * 24) / STEP)
   const low = Math.min(...week)
   const range = Math.max(0.2, Math.max(...week) - low)
 
@@ -71,6 +76,7 @@ export function createTide(
   })
   return {
     key: `${sea.length}:${sea.join()}`,
+    dates: Array.from({ length: days }, (_, d) => new Date((rest.midnight ?? 0) + d * 864e5).toISOString().slice(0, 10)),
     at: (h) => Math.max(0, raw(h) - low),
     level: (h) => Math.min(1, Math.max(0, (raw(h) - low) / range)),
     extremes: extremes.slice(1),
@@ -79,6 +85,22 @@ export function createTide(
     midnight: rest.midnight ?? 0,
     offset: rest.offset ?? 0,
     savedAt: rest.savedAt,
+  }
+}
+
+/** A mesma maré vista de outro dia: a hora 0 passa a ser a meia-noite dele. */
+export function tideOn(tide: Tide, d: number): Tide {
+  if (!d) return tide
+  const by = d * 24
+  return {
+    ...tide,
+    key: `${d}:${tide.key}`,
+    at: (h) => tide.at(h + by),
+    level: (h) => tide.level(h + by),
+    extremes: tide.extremes.map((e) => ({ ...e, h: e.h - by })),
+    waves: tide.waves.slice(by),
+    water: tide.water.slice(by),
+    midnight: tide.midnight + d * 864e5,
   }
 }
 
@@ -106,11 +128,13 @@ export async function getTide(place: Place, signal?: AbortSignal): Promise<Tide 
   const { hourly, utc_offset_seconds: offset } = data
   // A tábua começa à meia-noite do dia em que foi baixada: guardada, só vale nesse dia.
   if (savedAt && !hourly.time[PAST]?.startsWith(todayAt(offset))) throw new Error("A maré guardada é de outro dia.")
-  const sea = hourly.sea_level_height_msl
+  const sea = [...hourly.sea_level_height_msl]
+  while (sea.length && sea.at(-1) == null) sea.pop()
+  if (sea.length < PAST + 48) return null
   if (!sea.every((x) => Number.isFinite(x))) return null
   return createTide(sea as number[], {
-    waves: hourly.wave_height.slice(PAST, PAST + 25),
-    water: hourly.sea_surface_temperature.slice(PAST, PAST + 25),
+    waves: hourly.wave_height.slice(PAST),
+    water: hourly.sea_surface_temperature.slice(PAST),
     midnight: Date.parse(`${hourly.time[PAST]}Z`),
     offset,
     savedAt,

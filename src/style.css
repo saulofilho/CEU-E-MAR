@@ -71,6 +71,27 @@ figcaption { margin-top: 8px; color: #aab2b8; }
 .curva small { position: absolute; bottom: max(6px, env(safe-area-inset-bottom) - 4px); padding-left: 6px; font-size: 12px; color: #cfd8ea; pointer-events: none; }
 .curva input { position: absolute; inset: -24px 0 0; width: 100%; height: calc(100% + 24px); margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
 .curva:has(input:focus-visible) { outline: 2px solid #ff9f5e; outline-offset: -2px; }
+.faixa { position: absolute; z-index: 1; left: 0; right: 0; pointer-events: none; }
+.dias { display: flex; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 0; padding: 0 calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left)); overflow-x: auto; scrollbar-width: none; list-style: none; pointer-events: auto; position: relative; }
+.dias li { flex: 0 0 82px; }
+.dias button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 6px 0 5px; border-top: 3px solid transparent; background: rgb(6 14 36 / 0.72); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.dias button:hover { background: rgb(6 14 36 / 0.88); }
+.dias button[aria-current] { border-color: #ff9f5e; background: rgb(6 14 36 / 0.95); }
+.dias button:focus-visible { outline: 2px solid #ff9f5e; outline-offset: -2px; }
+.dias b { font-size: 12px; font-weight: 600; }
+.dias small { font-size: 12px; color: #cfd8ea; }
+.dias .ceu { display: flex; align-items: center; gap: 4px; height: 22px; }
+.dias .onda { display: block; width: 100%; height: 44px; }
+/* Celular deitado: sobra pouca altura. Os dias ficam baixos, e a leitura vai para o lado do número. */
+@media (max-height: 480px) {
+  .topo .credito { display: none; }
+  .leitura { left: calc(20px + env(safe-area-inset-left) + var(--numero, 0px) * 2.3); top: calc(var(--topo) + 6px); }
+  .dias .onda { height: 18px; }
+  .dias .onda + span, .dias .ceu small { display: none; }
+  .dias button { gap: 0; padding: 1px 0; }
+  .dias button:has(.ceu) { display: grid; grid-template-columns: 26px 1fr; padding: 1px 4px; }
+  .dias .ceu { grid-area: 1 / 1 / 3 / 2; }
+}
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 dialog { width: min(560px, 100vw - 24px); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 1px solid #56606a; border-radius: 10px; background: #14181c; color: #e9e4d4; }
 dialog::backdrop { background: rgb(6 14 36 / 0.5); }
@@ -89,4 +110,6 @@ dialog .aviso a { text-decoration: underline; }
   .topo { padding: calc(10px + env(safe-area-inset-top)) 14px 22px; }
   .topo .busca { flex: 1 1 100%; order: -1; flex-wrap: nowrap; }
   .topo .busca p { position: absolute; top: 100%; }
+  .dias { padding: 0 14px; }
+  .dias li { flex-basis: 74px; }
 }

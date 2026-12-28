@@ -1,12 +1,13 @@
 import { type ComponentType, type FormEvent, lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
+import { shortDay, TideDays, WeatherDays } from "./DayStrip"
 import { FORECASTS } from "./forecasts"
 import { Install, installed } from "./Install"
 import { type Forecast, getForecast, type Place, searchPlaces } from "./openMeteo"
 import { MENU, sceneryFor } from "./places"
 import { BEACHES, type BeachId } from "./praia"
 import { TideView } from "./TideView"
-import { clockOf, getTide, metres, moonOf, nearestPort, PORTS, type Tide } from "./tide"
+import { clockOf, getTide, metres, moonOf, nearestPort, PORTS, type Tide, tideOn } from "./tide"
 import { WeatherView } from "./WeatherView"
 import "./style.css"
 
@@ -20,6 +21,7 @@ const origin = Object.values(
 const Card = lazy(() => import("./PixelWeather").then((m) => ({ default: m.PixelWeather })))
 const Original = origin && lazy(() => origin().then((m) => ({ default: m.PixelWeather })))
 
+// O app já se chamou CLIMAX: as chaves e o endereço ficam, para ninguém perder a cidade salva.
 const SAVED = "climax:cidade"
 const FIRST: Place = (MENU.find((c) => c.id === "sao-paulo") as (typeof MENU)[number]).place
 const REFRESH = 30 * 60 * 1000
@@ -95,16 +97,17 @@ type Tab = "tempo" | "mare"
 const tabNow = (): Tab => (location.hash === "#mare" ? "mare" : "tempo")
 
 /** A tábua: as viradas do mar em cada dia da semana. */
-function TideTable({ tide, hour, onHour }: { tide: Tide; hour: number; onHour: (h: number) => void }) {
-  const day = (d: number) =>
-    new Date(tide.midnight + d * 864e5).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" })
-  const moon = moonOf(tide.midnight + 432e5 - tide.offset * 1000)
-  const wave = tide.waves[hour]
-  const water = tide.water[hour]
+function TideTable({ tide, chosen, hour, onHour }: { tide: Tide; chosen: number; hour: number; onHour: (d: number, h: number) => void }) {
+  const n = tide.dates.length
+  const seen = tideOn(tide, chosen)
+  const moon = moonOf(seen.midnight + 432e5 - tide.offset * 1000)
+  const wave = seen.waves[hour]
+  const water = seen.water[hour]
   return (
     <section className="tabua" aria-label="Tábua de maré">
       <p>
         {[
+          chosen ? shortDay(tide.dates[chosen] as string) : "Hoje",
           moon.name + (moon.pull && `: ${moon.pull}`),
           wave != null && `Ondas de ${metres(wave)}`,
           water != null && `Água a ${Math.round(water)} °C`,
@@ -113,37 +116,26 @@ function TideTable({ tide, hour, onHour }: { tide: Tide; hour: number; onHour: (
           .join(" · ")}
       </p>
       <table>
-        <caption>Preamar ▲ e baixa-mar ▼ nos próximos 7 dias</caption>
+        <caption>Preamar ▲ e baixa-mar ▼ em {n} dias. Toque num horário para ver a cena.</caption>
         <tbody>
-          {Array.from({ length: 7 }, (_, d) => (
-            <tr key={day(d)}>
-              <th scope="row">{d === 0 ? "Hoje" : day(d)}</th>
+          {tide.dates.map((date, d) => (
+            <tr key={date}>
+              <th scope="row">{d === 0 ? "Hoje" : shortDay(date)}</th>
               <td>
                 <ul>
                   {tide.extremes
                     // O arredondamento de 10 min pode levar uma virada para a meia-noite seguinte.
                     .filter((e) => Math.floor((Math.round(e.h * 6) / 6 + 1e-6) / 24) === d)
-                    .map((e) => {
-                      const text = (
-                        <>
+                    .map((e) => (
+                      <li key={e.h} data-high={e.high}>
+                        <button type="button" onClick={() => onHour(d, e.h - d * 24)}>
                           <span aria-label={e.high ? "Preamar" : "Baixa-mar"} role="img">
                             {e.high ? "▲" : "▼"}
                           </span>{" "}
                           {clockOf(e.h)} <small>{metres(e.height)}</small>
-                        </>
-                      )
-                      return (
-                        <li key={e.h} data-high={e.high}>
-                          {d === 0 ? (
-                            <button type="button" onClick={() => onHour(e.h)}>
-                              {text}
-                            </button>
-                          ) : (
-                            <span>{text}</span>
-                          )}
-                        </li>
-                      )
-                    })}
+                        </button>
+                      </li>
+                    ))}
                 </ul>
               </td>
             </tr>
@@ -151,8 +143,8 @@ function TideTable({ tide, hour, onHour }: { tide: Tide; hour: number; onHour: (
         </tbody>
       </table>
       <p className="aviso">
-        Altura acima da maré mais baixa da semana, não do zero das cartas náuticas. É uma estimativa de
-        modelo: perto da costa aberta costuma errar até meia hora, e em baías, rios e no Sul, mais. Não use
+        Altura acima da maré mais baixa destes dias, não do zero das cartas náuticas. É uma estimativa de
+        modelo, e os dias mais distantes são os menos certos: perto da costa aberta costuma errar até meia hora, e em baías, rios e no Sul, mais. Não use
         para navegar; para isso, siga a{" "}
         <a href="https://www.marinha.mil.br/chm/tabuas-de-mare">tábua da Marinha</a>.
       </p>
@@ -165,6 +157,10 @@ function App() {
   const [tab, setTab] = useState(tabNow)
   /** A hora na tela, a mesma nas duas abas. Corre de 15 em 15 minutos. */
   const [exact, setExact] = useState(() => new Date().getHours())
+  /** O dia na tela, ou null para hoje. Também vale nas duas abas. */
+  const [date, setDate] = useState<string | null>(null)
+  const dated = useRef(date)
+  dated.current = date
   const [view, setView] = useState<BeachId | null>(null)
   const page = useRef<HTMLElement>(null)
   const sheet = useRef<HTMLDialogElement>(null)
@@ -224,8 +220,11 @@ function App() {
         if (stop.signal.aborted) return
         setReal(f)
         setFailed(false)
-        // Só a primeira carga leva à hora atual: atualizar não tira a pessoa de onde está.
-        if (first) setExact(exactNow(f.offset))
+        // Só a primeira carga leva à hora atual, e não se a pessoa está vendo outro dia.
+        if (first && !f.days.some((d) => d.date === dated.current)) {
+          setDate(null)
+          setExact(exactNow(f.offset))
+        }
         first = false
       } catch {
         // Uma atualização que falha mantém a previsão que já está na tela.
@@ -260,6 +259,13 @@ function App() {
     }
   }, [savedAt, failed, seaFailed])
 
+  /** O dia escolhido na previsão, ou hoje se ela não chega até ele. */
+  const dayAt = (days: string[]) => Math.max(0, days.indexOf(date ?? ""))
+  const goNow = () => {
+    setDate(null)
+    if (real) setExact(exactNow(real.offset))
+  }
+
   const pick = useCallback((p: Place) => {
     setPlace(p)
     setSample(null)
@@ -274,7 +280,7 @@ function App() {
   const listed = MENU.find((c) => c === scenery && c.place.name === place.name)
   const header = (
     <header>
-      <h1>CLIMAX</h1>
+      <h1>CÉU E MAR</h1>
       <nav className="abas" aria-label="Seções">
         <a href="#tempo" aria-current={tidal ? undefined : "page"}>
           Tempo
@@ -310,15 +316,21 @@ function App() {
     const beach = BEACHES.find((b) => b.id === view) ?? (BEACHES[own] as (typeof BEACHES)[number])
     const next = BEACHES[(BEACHES.indexOf(beach) + 1) % BEACHES.length] as typeof beach
     const tide = !wrong && real ? (found?.tide ?? undefined) : undefined
+    const n = dayAt(tide?.dates ?? [])
+    const today = tide?.dates[n]
+    const sky = real?.days.find((d) => d.date === today) ?? real?.days[0]
+    const go = (d: number) => setDate(d ? (tide?.dates[d] ?? null) : null)
     return (
       <main className="tela" ref={page}>
         <TideView
           beach={beach.id}
           name={place.name}
-          tide={tide}
-          hourly={real?.hourly}
-          sunrise={real?.sunrise}
-          sunset={real?.sunset}
+          tide={tide && tideOn(tide, n)}
+          when={n && today ? shortDay(today) : undefined}
+          strip={tide && <TideDays tide={tide} chosen={n} onPick={go} />}
+          hourly={sky?.hourly}
+          sunrise={sky?.sunrise}
+          sunset={sky?.sunset}
           hour={exact}
           onHour={setExact}
           note={
@@ -360,9 +372,9 @@ function App() {
               </label>
               <CitySearch onPick={pick} />
               <button type="button" disabled={!tide} onClick={() => sheet.current?.showModal()}>
-                Tábua de 7 dias
+                Tábua de {tide?.dates.length ?? 9} dias
               </button>
-              <button type="button" onClick={() => real && setExact(exactNow(real.offset))}>
+              <button type="button" onClick={goNow}>
                 Agora
               </button>
               <button type="button" aria-label={`Trocar a praia. Próxima: ${next.name}`} onClick={() => setView(next.id)}>
@@ -392,8 +404,10 @@ function App() {
             {tide && (
               <TideTable
                 tide={tide}
+                chosen={n}
                 hour={Math.round(exact)}
-                onHour={(h) => {
+                onHour={(d, h) => {
+                  go(d)
                   setExact(Math.min(24, Math.max(0, Math.round(h * 4) / 4)))
                   sheet.current?.close()
                 }}
@@ -409,10 +423,12 @@ function App() {
   }
 
   const wrong = !sample && failed && !real
+  const n = dayAt(real?.days.map((d) => d.date) ?? [])
+  const day = sample ? undefined : real?.days[n]
   const forecast = {
-    hourly: sample ? FORECASTS[sample] : real?.hourly,
-    sunrise: sample ? undefined : real?.sunrise,
-    sunset: sample ? undefined : real?.sunset,
+    hourly: sample ? FORECASTS[sample] : day?.hourly,
+    sunrise: day?.sunrise,
+    sunset: day?.sunset,
   }
   const controls = (
     <div className="controles" role="group" aria-label="Controles">
@@ -438,7 +454,7 @@ function App() {
         type="button"
         onClick={() => {
           setSample(null)
-          if (real) setExact(exactNow(real.offset))
+          goNow()
         }}
       >
         Agora
@@ -508,6 +524,11 @@ function App() {
     <main className="tela" ref={page}>
       <WeatherView
         {...forecast}
+        when={n && day ? shortDay(day.date) : undefined}
+        strip={
+          !sample &&
+          real && <WeatherDays days={real.days} chosen={n} onPick={(d) => setDate(d ? (real.days[d]?.date ?? null) : null)} />
+        }
         scenery={scenery}
         name={place.name}
         hour={exact}

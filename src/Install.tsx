@@ -46,10 +46,10 @@ export function Install() {
         Instalar
       </button>
       {apple && (
-        <dialog ref={help} aria-label="Instalar o CLIMAX" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <dialog ref={help} aria-label="Instalar o CÉU E MAR" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
           <div>
             <form method="dialog">
-              <h2>Instalar o CLIMAX</h2>
+              <h2>Instalar o CÉU E MAR</h2>
               <button type="submit">Fechar</button>
             </form>
             <ol>

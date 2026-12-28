@@ -55,6 +55,8 @@ export function WeatherView({
   sunset,
   hour,
   onHour,
+  when,
+  strip,
   children,
 }: {
   scenery?: Scenery
@@ -66,6 +68,10 @@ export function WeatherView({
   sunset?: string
   hour: number
   onHour: (h: number) => void
+  /** O dia na tela, quando não é hoje. */
+  when?: string
+  /** A faixa de dias. */
+  strip?: ReactNode
   children?: ReactNode
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -232,19 +238,24 @@ export function WeatherView({
         {ready ? (
           <p>
             <strong>{label}</strong>
-            <span>{hhmm(hour)}</span>
+            <span>{[when, hhmm(hour)].filter(Boolean).join(", ")}</span>
           </p>
         ) : (
           note
         )}
       </div>
+      {ready && band > 0 && strip && (
+        <div className="faixa" style={{ bottom: band + 20 }}>
+          {strip}
+        </div>
+      )}
       {ready && band > 0 && (
         <DayCurve
           height={band}
           marks={marks}
           hour={hour}
           max={day.last}
-          text={`${hhmm(hour)}, ${degrees} ${Math.abs(degrees) === 1 ? "grau" : "graus"}, ${label}`}
+          text={`${when ? `${when}, ` : ""}${hhmm(hour)}, ${degrees} ${Math.abs(degrees) === 1 ? "grau" : "graus"}, ${label}`}
           onHour={onHour}
         />
       )}

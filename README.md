@@ -1,8 +1,8 @@
-# CLIMAX
+# CÉU E MAR
 
 A previsão do tempo em pixel art. Arraste pelas horas: a luz, o céu, o clima e as cores acompanham o dia.
 
-**Ver no navegador:** https://saulofilho.github.io/CLIMAX/
+**Ver no navegador:** https://saulofilho.github.io/CLIMAX/ (CLIMAX era o nome antigo; o endereço ficou)
 
 ![Capitais, estados e países em horas e climas diferentes](docs/cidades.png)
 
@@ -17,15 +17,19 @@ A previsão do tempo em pixel art. Arraste pelas horas: a luz, o céu, o clima e
 
 ## Maré
 
-A aba **Maré** ([/#mare](https://saulofilho.github.io/CLIMAX/#mare)) ocupa a tela inteira com quatro praias desenhadas por código, em cores cheias: coqueiros, mar aberto, costão e vista do alto. O mar sobe e desce com a maré, cobre as pedras e molha a areia, e a luz e o tempo são os do lugar. As praias são inventadas, não são retratos das cidades. Embaixo fica a curva do dia, que se arrasta; a tábua de 7 dias abre num botão. Os horários vêm do nível do mar do Open-Meteo, corrigidos em 30 min porque o modelo carimba cada média no começo da hora. **Não serve para navegar.** A ideia da aba veio do [tabua-mare](https://github.com/saulofilho/tabua-mare).
+A aba **Maré** ([/#mare](https://saulofilho.github.io/CLIMAX/#mare)) ocupa a tela inteira com quatro praias desenhadas por código, em cores cheias: coqueiros, mar aberto, costão e vista do alto. O mar sobe e desce com a maré, cobre as pedras e molha a areia, e a luz e o tempo são os do lugar. As praias são inventadas, não são retratos das cidades. Embaixo fica a curva do dia, que se arrasta; acima dela, a faixa mostra a maré de 9 dias como uma onda só, e tocar num dia leva a praia até ele. A tábua com os horários abre num botão. Os horários vêm do nível do mar do Open-Meteo, corrigidos em 30 min porque o modelo carimba cada média no começo da hora. **Não serve para navegar.** A ideia da aba veio do [tabua-mare](https://github.com/saulofilho/tabua-mare).
 
 Para ver as praias sem abrir o site: `node scripts/praias.ts praias.png coqueiros:18.5:0.4,costao:12:0.8`.
 
-Os ícones (`public/icon*.png`) saem de `node scripts/icon.ts`.
+Os ícones (`public/icon.png` e `public/coqueiro-*.png`) saem de `node scripts/icon.ts`.
+
+## Vários dias
+
+As duas abas têm uma faixa de dias acima da curva: 10 no Tempo, com ícone, chance de chuva, máxima e mínima, e 9 na Maré, até onde vai o modelo do mar. O dia escolhido vale nas duas. O ícone resume das 7h às 19h, não o dia inteiro.
 
 ## No celular
 
-O CLIMAX se instala como app, sem loja: no Android e no computador, pelo botão **Instalar**; no iPhone, em Compartilhar → Adicionar à Tela de Início. Instalado, ele abre sem internet e mostra os últimos dados baixados, dizendo de quando são. A previsão guardada vale até o dia seguinte; a maré, só no mesmo dia.
+O CÉU E MAR se instala como app, sem loja: no Android e no computador, pelo botão **Instalar**; no iPhone, em Compartilhar → Adicionar à Tela de Início. Instalado, ele abre sem internet e mostra os últimos dados baixados, dizendo de quando são. A previsão guardada vale até o dia seguinte; a maré, só no mesmo dia.
 
 O modo sem internet só existe no site compilado (`npm run build`), não em `npm run dev`.
 
@@ -47,6 +51,7 @@ Abre em http://localhost:9603.
 - `src/parts.ts`: as peças comuns, como igreja, coqueiro, ponte e pirâmide.
 - `src/scene.ts`: paletas, luz, água, clima e dithering.
 - `src/WeatherView.tsx` e `src/TideView.tsx`: as duas abas. A curva do dia, comum a elas, está em `src/DayCurve.tsx`.
+- `src/DayStrip.tsx`: a faixa de dias e os ícones.
 - `src/openMeteo.ts`: previsão e busca de cidade. `src/saved.ts` guarda as últimas respostas.
 - `src/sw.js`, `src/Install.tsx` e `public/manifest.webmanifest`: o app instalável.
 
