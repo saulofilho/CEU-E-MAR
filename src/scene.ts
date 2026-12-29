@@ -1436,8 +1436,9 @@ function timeLabel(v: number, clock: Clock) {
 
 /** What an hour is like, in two or three words. */
 export function conditionLabel(day: PixelWeatherDay, hour: number, clock: Clock) {
-  const h = clamp(Math.round(hour), 0, day.last)
-  const { label, condition = "clear", intensity: i = 0.75 } = day.hours[h] as PixelWeatherHour
+  // O tempo vem de hora em hora; o sol, não: às 18:30 um pôr do sol às 18:40 ainda não passou.
+  const h = clamp(hour, 0, day.last)
+  const { label, condition = "clear", intensity: i = 0.75 } = day.hours[Math.round(h)] as PixelWeatherHour
   if (label) return label
   if (condition === "storm") return "Tempestade"
   if (condition === "rain") return i < 0.45 ? "Chuva fraca" : i > 0.85 ? "Chuva forte" : "Chuva"

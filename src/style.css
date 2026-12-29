@@ -10,6 +10,9 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; mar
 .abas a:hover { color: #e9e4d4; }
 .abas a[aria-current] { border-color: #ff9f5e; color: #e9e4d4; }
 .abas a:focus-visible, .tabua button:focus-visible { outline: 2px solid #ff9f5e; outline-offset: 2px; }
+.instalar { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-left: auto; padding: 6px 12px; border-radius: 6px; background: #ff9f5e; color: #02132b; font-weight: 600; cursor: pointer; }
+.instalar:hover { background: #ffc774; }
+.instalar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tabua { max-width: 640px; margin: 20px auto 0; font-variant-numeric: tabular-nums; }
 .tabua > p { margin: 0 0 12px; }
 .tabua table { width: 100%; border-collapse: collapse; }
@@ -102,6 +105,7 @@ dialog form button { min-height: 36px; padding: 6px 12px; border: 1px solid #566
 dialog form button:hover { background: #262d34; }
 dialog button:focus-visible { outline: 2px solid #ff9f5e; outline-offset: 2px; }
 dialog ol { margin: 12px 0 0; padding-left: 1.3em; list-style: decimal; }
+dialog > div > ul { margin: 12px 0 0; padding-left: 1.2em; list-style: disc; }
 dialog li + li { margin-top: 6px; }
 dialog .tabua { margin-top: 12px; }
 dialog > div > .aviso { margin: 10px 0 0; font-size: 13px; color: #aab2b8; }
@@ -110,6 +114,11 @@ dialog .aviso a { text-decoration: underline; }
   .topo { padding: calc(10px + env(safe-area-inset-top)) 14px 22px; }
   .topo .busca { flex: 1 1 100%; order: -1; flex-wrap: nowrap; }
   .topo .busca p { position: absolute; top: 100%; }
+  .topo header { flex-wrap: nowrap; gap: 8px 12px; }
+  .topo h1 { white-space: nowrap; font-size: 20px; }
+  .topo .abas a { padding-inline: 10px; }
+  .instalar { padding: 6px 8px; }
+  .instalar span { display: none; }
   .dias { padding: 0 14px; }
   .dias li { flex-basis: 74px; }
 }

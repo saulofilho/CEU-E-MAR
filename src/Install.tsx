@@ -1,4 +1,4 @@
-// O botão de instalar. No Android e no computador, o navegador pergunta; no iPhone, a pessoa faz pelo menu.
+// O botão de instalar. Onde o navegador deixa, ele abre o convite; no iPhone e nos outros, explica o caminho.
 import { useRef, useSyncExternalStore } from "react"
 
 interface InstallEvent extends Event {
@@ -22,6 +22,13 @@ export const installed =
 // O iPad se apresenta como Mac, mas tem tela de toque.
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
 
+/** Seta para baixo entrando na bandeja, em células de 2 pixels. */
+const Download = () => (
+  <svg viewBox="0 0 11 11" width="22" height="22" shapeRendering="crispEdges" fill="currentColor" aria-hidden>
+    <path d="M4 0h3v4h2v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h2zM0 7h2v2h7v-2h2v4h-11z" />
+  </svg>
+)
+
 export function Install() {
   const event = useSyncExternalStore(
     (f) => {
@@ -31,11 +38,14 @@ export function Install() {
     () => ready,
   )
   const help = useRef<HTMLDialogElement>(null)
-  if (installed || (!event && !apple)) return null
+  if (installed) return null
   return (
     <>
       <button
+        className="instalar"
         type="button"
+        aria-label="Instalar o app"
+        title="Instalar o app"
         onClick={() => {
           if (!event) return help.current?.showModal()
           // Cada convite do navegador só vale uma vez.
@@ -43,23 +53,30 @@ export function Install() {
           event.prompt()
         }}
       >
-        Instalar
+        <Download />
+        <span>Instalar</span>
       </button>
-      {apple && (
         <dialog ref={help} aria-label="Instalar o CÉU E MAR" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
           <div>
             <form method="dialog">
               <h2>Instalar o CÉU E MAR</h2>
               <button type="submit">Fechar</button>
             </form>
+            {apple ? (
             <ol>
               <li>Toque em Compartilhar, o quadrado com a seta para cima. Em algumas versões, ele fica no menu “…”.</li>
               <li>Escolha Adicionar à Tela de Início.</li>
               <li>Toque em Adicionar.</li>
             </ol>
+            ) : (
+              <ul>
+                <li>No celular: abra o menu do navegador e escolha Instalar app ou Adicionar à tela inicial.</li>
+                <li>No Chrome ou Edge do computador: clique no ícone de instalar, na barra de endereço.</li>
+                <li>No Safari do Mac: menu Arquivo, Adicionar ao Dock.</li>
+              </ul>
+            )}
           </div>
         </dialog>
-      )}
     </>
   )
 }

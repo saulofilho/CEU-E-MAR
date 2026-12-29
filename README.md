@@ -1,37 +1,95 @@
 # CÉU E MAR
 
-A previsão do tempo em pixel art. Arraste pelas horas: a luz, o céu, o clima e as cores acompanham o dia.
+**O tempo e a maré em pixel art.** Arraste pelas horas: a luz, o céu, o clima e o mar acompanham o dia do lugar.
 
-**Ver no navegador:** https://saulofilho.github.io/CLIMAX/ (CLIMAX era o nome antigo; o endereço ficou)
+### [Abrir o app](https://saulofilho.github.io/CLIMAX/) · [Ver a maré](https://saulofilho.github.io/CLIMAX/#mare)
 
-![Capitais, estados e países em horas e climas diferentes](docs/cidades.png)
+![O Rio de Janeiro ao entardecer na aba Tempo, com 10 dias de previsão e a curva da temperatura](docs/tela-tempo.png)
 
-- **Previsão real** de qualquer cidade, pelo [Open-Meteo](https://open-meteo.com/), sem chave.
-- **Uma cena para cada lugar**, 114 ao todo:
-  - as 27 capitais brasileiras e Tóquio têm a sua;
-  - as outras cidades do Brasil mostram a cena do estado: Campinas mostra o interior paulista, Ouro Preto as igrejas de Minas;
-  - as cidades de fora mostram o país. São 46 países com cena própria; os demais dividem 14 cenas de região, como savana, Alpes e Caribe.
-- As cenas são composições: os marcos aparecem juntos, não na posição real.
-- **Tela inteira:** a cena se abre para os lados e para cima, do celular em pé ao monitor largo, e a curva da temperatura fica embaixo.
-- **Tudo é código:** um canvas 2D, dez tintas e um dithering ordenado 8×8. Não há imagens.
+- **Previsão real** de qualquer cidade do mundo, 10 dias à frente.
+- **Maré de 9 dias**, com a praia subindo e descendo na tela.
+- **114 cenas** desenhadas: as 27 capitais, os 26 estados, 46 países e mais.
+- **Vira app** no celular e no computador, sem loja, e abre sem internet.
+- **Tudo é código.** Cada paisagem é calculada num canvas, sem nenhuma imagem pronta.
 
-## Maré
+## Um dia inteiro
 
-A aba **Maré** ([/#mare](https://saulofilho.github.io/CLIMAX/#mare)) ocupa a tela inteira com quatro praias desenhadas por código, em cores cheias: coqueiros, mar aberto, costão e vista do alto. O mar sobe e desce com a maré, cobre as pedras e molha a areia, e a luz e o tempo são os do lugar. As praias são inventadas, não são retratos das cidades. Embaixo fica a curva do dia, que se arrasta; acima dela, a faixa mostra a maré de 9 dias como uma onda só, e tocar num dia leva a praia até ele. A tábua com os horários abre num botão. Os horários vêm do nível do mar do Open-Meteo, corrigidos em 30 min porque o modelo carimba cada média no começo da hora. **Não serve para navegar.** A ideia da aba veio do [tabua-mare](https://github.com/saulofilho/tabua-mare).
+O sol nasce e se põe na hora certa de cada lugar. A luz corre pelas montanhas, os prédios acendem e a lua aparece na água.
 
-Para ver as praias sem abrir o site: `node scripts/praias.ts praias.png coqueiros:18.5:0.4,costao:12:0.8`.
+![O Rio de Janeiro ao longo de 24 horas, do amanhecer à madrugada](docs/um-dia.gif)
 
-Os ícones (`public/icon.png` e `public/coqueiro-*.png`) saem de `node scripts/icon.ts`.
+O clima muda a mesma cena. Aqui, São Paulo:
 
-## Vários dias
+![São Paulo com sol, nublado, com neblina, chuva, tempestade e à noite](docs/clima.png)
 
-As duas abas têm uma faixa de dias acima da curva: 10 no Tempo, com ícone, chance de chuva, máxima e mínima, e 9 na Maré, até onde vai o modelo do mar. O dia escolhido vale nas duas. O ícone resume das 7h às 19h, não o dia inteiro.
+## Uma cena para cada lugar
+
+![Nove cenas: Manaus, Belém, Porto Velho, Minas Gerais, Paraná, Bahia, França, Egito e Reino Unido](docs/cenas.png)
+
+| Lugar buscado | O que aparece |
+|---|---|
+| Capital brasileira | A cena dela. Tóquio também tem a sua. |
+| Outra cidade do Brasil | A do estado: Campinas mostra o interior paulista; Ouro Preto, as igrejas de Minas. |
+| Cidade de outro país | A do país, ou a da região, como savana, Alpes e Caribe. |
+
+As cenas são composições: os marcos aparecem juntos, não na posição real.
+
+<details>
+<summary><b>Ver as 27 capitais</b></summary>
+
+![As 27 capitais brasileiras](docs/capitais.png)
+
+</details>
+
+<details>
+<summary><b>Ver os 26 estados</b></summary>
+
+![Os 26 estados brasileiros](docs/estados.png)
+
+</details>
+
+<details>
+<summary><b>Ver Tóquio e os 46 países</b></summary>
+
+![Tóquio e os 46 países com cena própria](docs/paises.png)
+
+</details>
+
+<details>
+<summary><b>Ver as 14 regiões que cobrem os demais países</b></summary>
+
+![As 14 cenas de região](docs/regioes.png)
+
+</details>
+
+## A maré
+
+![A aba Maré com a praia de coqueiros, a onda de 9 dias e a curva do dia](docs/tela-mare.png)
+
+O mar avança e recua com a maré, cobre as pedras e molha a areia. A faixa de dias é uma onda só: toque num dia e a praia vai até ele. A **Tábua de 9 dias** lista os horários de preamar e baixa-mar.
+
+São quatro praias, inventadas, com a luz e o tempo do lugar:
+
+![As quatro praias: Coqueiros, Mar aberto, Costão e Vista do alto](docs/praias.png)
+
+> [!WARNING]
+> **Não use para navegar.** Os horários são estimativas de um modelo. Para isso, siga a [tábua da Marinha](https://www.marinha.mil.br/chm/tabuas-de-mare).
 
 ## No celular
 
-O CÉU E MAR se instala como app, sem loja: no Android e no computador, pelo botão **Instalar**; no iPhone, em Compartilhar → Adicionar à Tela de Início. Instalado, ele abre sem internet e mostra os últimos dados baixados, dizendo de quando são. A previsão guardada vale até o dia seguinte; a maré, só no mesmo dia.
+<p>
+  <img src="docs/celular-tempo.png" width="32%" alt="A aba Tempo no celular">
+  <img src="docs/celular-mare.png" width="32%" alt="A aba Maré no celular">
+  <img src="docs/celular-tabua.png" width="32%" alt="A tábua de maré no celular">
+</p>
 
-O modo sem internet só existe no site compilado (`npm run build`), não em `npm run dev`.
+| Aparelho | Como instalar |
+|---|---|
+| **iPhone e iPad** | No Safari: Compartilhar → **Adicionar à Tela de Início** |
+| **Android** | O botão laranja com a seta, no topo |
+| **Computador** | O mesmo botão, no Chrome ou no Edge |
+
+Sem internet, o app mostra os últimos dados baixados e diz de quando são. A previsão guardada vale até o dia seguinte; a maré, só no mesmo dia.
 
 ## Rodar
 
@@ -40,33 +98,65 @@ npm install
 npm run dev
 ```
 
-Abre em http://localhost:9603.
+Abre em http://localhost:9603. O modo sem internet só existe no site compilado, com `npm run build`.
 
-## Onde mexer
+<details>
+<summary><b>Onde mexer no código</b></summary>
 
-- `src/places.ts`: que cena cada lugar mostra.
-- `src/cities.ts` e `src/capitals.ts`: as capitais e Tóquio.
-- `src/states.ts`: os 26 estados.
-- `src/countries.ts`: os países e as regiões que cobrem os demais.
-- `src/parts.ts`: as peças comuns, como igreja, coqueiro, ponte e pirâmide.
-- `src/scene.ts`: paletas, luz, água, clima e dithering.
-- `src/WeatherView.tsx` e `src/TideView.tsx`: as duas abas. A curva do dia, comum a elas, está em `src/DayCurve.tsx`.
-- `src/DayStrip.tsx`: a faixa de dias e os ícones.
-- `src/openMeteo.ts`: previsão e busca de cidade. `src/saved.ts` guarda as últimas respostas.
-- `src/sw.js`, `src/Install.tsx` e `public/manifest.webmanifest`: o app instalável.
+| Arquivo | O que tem |
+|---|---|
+| `src/scene.ts` | Paletas, luz, água, clima e pontilhado |
+| `src/places.ts` | Que cena cada lugar mostra |
+| `src/cities.ts`, `src/capitals.ts` | As capitais e Tóquio |
+| `src/states.ts` | Os 26 estados |
+| `src/countries.ts` | Os países e as regiões |
+| `src/parts.ts` | Peças comuns: igreja, coqueiro, ponte, pirâmide |
+| `src/praia.ts` | As quatro praias |
+| `src/WeatherView.tsx`, `src/TideView.tsx` | As duas abas |
+| `src/DayCurve.tsx`, `src/DayStrip.tsx` | A curva do dia e a faixa de dias |
+| `src/openMeteo.ts`, `src/tide.ts` | Previsão, busca de cidade e maré |
+| `src/saved.ts` | As últimas respostas, para o uso sem internet |
+| `src/sw.js`, `src/Install.tsx`, `public/manifest.webmanifest` | O app instalável |
 
-Para ver várias horas numa imagem só:
+</details>
+
+<details>
+<summary><b>Gerar as imagens</b></summary>
 
 ```bash
-node scripts/sheet.ts sheet.png clear:7:rio,clear:18.8:rio,storm:16:rio
-# estados são uf-xx e países pais-xx
-node scripts/sheet.ts sheet.png clear:18.3:uf-mg,clear:21:pais-fr
-# em tela inteira: colunas, largura e altura em células
+# as imagens deste README (precisa do Chrome, do ffmpeg e de internet)
+npm run build && node scripts/readme.ts
+
+# a imagem de compartilhar e os ícones
+node scripts/share.ts
+node scripts/icon.ts
+
+# várias cenas numa folha: clima:hora:cena (estados são uf-xx; países, pais-xx)
+node scripts/sheet.ts sheet.png clear:7:rio,storm:16:uf-mg,clear:21:pais-fr
+# o mesmo em tela inteira: colunas, largura e altura em células
 node scripts/sheet.ts sheet.png clear:18.8:rio 1 427 267
+
+# as praias: praia:hora:nível da maré, de 0 a 1
+node scripts/praias.ts praias.png coqueiros:18.5:0.4,costao:12:0.8
 ```
 
-A imagem que aparece ao compartilhar o link (`public/share.png`) sai de `node scripts/share.ts`.
+</details>
 
-## Origem
+<details>
+<summary><b>Como os dados são tratados</b></summary>
 
-Derivado do componente [Pixel weather](https://chatcn.dev/docs/components/pixel-weather), do chatcn, de @AadiChowdhury7. A licença dele não é open source: leia o [NOTICE.md](NOTICE.md) antes de reutilizar o código. Dados do tempo por Open-Meteo.com (CC BY 4.0).
+- **Ícone do dia:** resume das 7h às 19h, não o dia inteiro.
+- **Vento:** com céu aberto e 35 km/h ou mais, aparece "Ventania".
+- **Altura da maré:** é medida acima da mais baixa dos 9 dias, não do zero das cartas náuticas.
+- **Horário da maré:** o nível do mar do Open-Meteo é corrigido em 30 minutos, porque o modelo carimba cada média no começo da hora.
+- **Lugar sem mar:** mostra o porto mais próximo da lista.
+
+</details>
+
+## Créditos
+
+- **Dados:** [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+- **Código de origem:** derivado do [Pixel weather](https://chatcn.dev/docs/components/pixel-weather), do chatcn, de @AadiChowdhury7. A licença dele **não é open source**: leia o [NOTICE.md](NOTICE.md) antes de reutilizar.
+- **Ideia da aba Maré:** [tabua-mare](https://github.com/saulofilho/tabua-mare).
+
+O app já se chamou CLIMAX; o endereço ficou.

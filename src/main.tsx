@@ -289,6 +289,7 @@ function App() {
           Maré
         </a>
       </nav>
+      <Install />
     </header>
   )
 
@@ -381,7 +382,6 @@ function App() {
                 Outra praia
               </button>
               {fullscreen}
-              <Install />
             </div>
             {old}
             {found?.tide && found.at !== chosen && (
@@ -471,7 +471,6 @@ function App() {
         </select>
       </label>
       {!compare && fullscreen}
-      <Install />
       {Original && (
         <label>
           <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
