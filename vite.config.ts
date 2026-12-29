@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from "vite"
 
 /** Grava dist/sw.js com a lista do que guardar e uma versão que muda quando qualquer arquivo muda. */
 const offline = (): Plugin => ({
-  name: "climax-offline",
+  name: "ceu-e-mar-offline",
   apply: "build",
   closeBundle() {
     const dist = fileURLToPath(new URL("./dist/", import.meta.url))
@@ -25,7 +25,7 @@ const offline = (): Plugin => ({
 })
 
 export default defineConfig({
-  // Caminhos relativos: o Pages serve o site em /CLIMAX/.
+  // Caminhos relativos: o Pages serve o site em /CEU-E-MAR/.
   base: "./",
   plugins: [react(), tailwindcss(), offline()],
   // "@" é sempre o original intocado; a versão de trabalho em src/ usa caminhos relativos.

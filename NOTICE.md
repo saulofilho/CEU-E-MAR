@@ -1,6 +1,6 @@
 # Origem e licença
 
-O **CÉU E MAR** (antes, CLIMAX) começou como uma cópia de estudo do componente **Pixel weather 0.5.0**, do **chatcn**, de aadi (@AadiChowdhury7).
+O **CÉU E MAR** começou como uma cópia de estudo do componente **Pixel weather 0.5.0**, do **chatcn**, de aadi (@AadiChowdhury7).
 
 - Componente: https://chatcn.dev/docs/components/pixel-weather
 - Licença: https://chatcn.dev/docs/license (lida em 2026-12-27)

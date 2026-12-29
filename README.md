@@ -2,7 +2,7 @@
 
 **O tempo e a maré em pixel art.** Arraste pelas horas: a luz, o céu, o clima e o mar acompanham o dia do lugar.
 
-### [Abrir o app](https://saulofilho.github.io/CLIMAX/) · [Ver a maré](https://saulofilho.github.io/CLIMAX/#mare)
+### [Abrir o app](https://saulofilho.github.io/CEU-E-MAR/) · [Ver a maré](https://saulofilho.github.io/CEU-E-MAR/#mare)
 
 ![O Rio de Janeiro ao entardecer na aba Tempo, com 10 dias de previsão e a curva da temperatura](docs/tela-tempo.png)
 
@@ -158,5 +158,3 @@ node scripts/praias.ts praias.png coqueiros:18.5:0.4,costao:12:0.8
 - **Dados:** [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 - **Código de origem:** derivado do [Pixel weather](https://chatcn.dev/docs/components/pixel-weather), do chatcn, de @AadiChowdhury7. A licença dele **não é open source**: leia o [NOTICE.md](NOTICE.md) antes de reutilizar.
 - **Ideia da aba Maré:** [tabua-mare](https://github.com/saulofilho/tabua-mare).
-
-O app já se chamou CLIMAX; o endereço ficou.

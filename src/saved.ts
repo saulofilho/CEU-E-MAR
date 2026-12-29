@@ -1,5 +1,17 @@
 // A última resposta de cada endereço, para o app abrir sem internet. Quem usa diz de quando ela é.
-const KEY = "climax:dados"
+const KEY = "ceu-e-mar:dados"
+
+// O nome antigo do app: leva a cidade e os dados de quem já usava, uma vez só.
+for (const part of ["cidade", "dados"])
+  try {
+    const old = localStorage.getItem(`climax:${part}`)
+    if (old === null) continue
+    if (localStorage.getItem(`ceu-e-mar:${part}`) === null) localStorage.setItem(`ceu-e-mar:${part}`, old)
+    localStorage.removeItem(`climax:${part}`)
+  } catch {
+    // Sem armazenamento, não há o que levar.
+  }
+
 const KEEP = 8
 
 export interface Saved<T> {

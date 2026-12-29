@@ -1,8 +1,9 @@
 // O modo sem internet. O build acrescenta VERSION e FILES no topo e grava em dist/sw.js.
 // Só guarda a página: as previsões ficam em src/saved.ts, que sabe de quando elas são.
 /* global VERSION, FILES */
-const PREFIX = "climax-"
-const CACHE = PREFIX + VERSION
+const CACHE = `ceu-e-mar-${VERSION}`
+// O segundo é o nome antigo do app.
+const OURS = /^(ceu-e-mar|climax)-/
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -22,7 +23,7 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     (async () => {
       // Outros projetos dividem este endereço: só mexe no que é deste.
-      for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name)
+      for (const name of await caches.keys()) if (OURS.test(name) && name !== CACHE) await caches.delete(name)
       await self.clients.claim()
     })(),
   )

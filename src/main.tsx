@@ -21,8 +21,7 @@ const origin = Object.values(
 const Card = lazy(() => import("./PixelWeather").then((m) => ({ default: m.PixelWeather })))
 const Original = origin && lazy(() => origin().then((m) => ({ default: m.PixelWeather })))
 
-// O app já se chamou CLIMAX: as chaves e o endereço ficam, para ninguém perder a cidade salva.
-const SAVED = "climax:cidade"
+const SAVED = "ceu-e-mar:cidade"
 const FIRST: Place = (MENU.find((c) => c.id === "sao-paulo") as (typeof MENU)[number]).place
 const REFRESH = 30 * 60 * 1000
 
