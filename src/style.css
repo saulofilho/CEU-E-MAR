@@ -49,6 +49,7 @@ figure { margin: 0; min-width: 0; }
 figcaption { margin-top: 8px; color: #aab2b8; }
 
 /* A maré, em tela inteira */
+.tela { color-scheme: dark; }
 .tela, .mar { position: fixed; inset: 0; overflow: hidden; }
 .mar { color: #fff; }
 .mar canvas { position: absolute; top: 0; left: 0; image-rendering: pixelated; }
@@ -61,11 +62,13 @@ figcaption { margin-top: 8px; color: #aab2b8; }
 .topo .credito { margin: 8px 0 0; font-size: 12px; color: #dfe6f5; }
 .topo .credito a { text-decoration: underline; }
 .topo .controles button, .topo .controles select, .topo .controles input[type="search"] { background: rgb(6 14 36 / 0.72); border-color: rgb(255 255 255 / 0.45); color: #fff; }
+/* Com menos de 16px, o iPhone aproxima a página ao tocar no campo. */
+@media (pointer: coarse) { .topo .controles input[type="search"], .topo .controles select { font-size: 16px; } }
 .topo .controles button:hover:not(:disabled) { background: rgb(6 14 36 / 0.95); }
 .topo .controles button:disabled { opacity: 0.55; cursor: default; }
 .topo .controles ::placeholder { color: #cfd8ea; }
 .topo .busca p { color: #fff; }
-.topo .nota { margin: 10px 0 0; }
+.topo .nota { margin: 10px 0 0; width: fit-content; padding: 4px 10px; background: rgb(6 14 36 / 0.72); }
 .leitura { position: absolute; z-index: 1; left: calc(20px + env(safe-area-inset-left)); right: 20px; top: calc(var(--topo) + var(--numero, 0px) + 10px); font-size: 18px; pointer-events: none; }
 .leitura p { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; padding: 5px 10px; background: rgb(6 14 36 / 0.72); font-variant-numeric: tabular-nums; }
 .leitura button { padding: 2px 10px; border: 1px solid #fff; border-radius: 6px; cursor: pointer; pointer-events: auto; }

@@ -50,5 +50,11 @@ export async function getSaved<T>(url: string, signal?: AbortSignal): Promise<Sa
   }
 }
 
+/** Os parâmetros de um endereço. O widget do iPhone não tem URLSearchParams. */
+export const query = (params: Record<string, string | number>) =>
+  Object.entries(params)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join("&")
+
 /** A data de hoje num lugar, como 2026-12-27. */
 export const todayAt = (offset: number) => new Date(Date.now() + offset * 1000).toISOString().slice(0, 10)

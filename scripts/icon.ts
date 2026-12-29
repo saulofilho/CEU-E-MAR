@@ -41,5 +41,7 @@ save("icon.png", 180, 6)
 // Ao mudar o desenho, mude também o nome destes: o Android só troca o ícone instalado se o endereço mudar.
 save("coqueiro-192.png", 192, 6)
 save("coqueiro-512.png", 512, 16)
+// O iPhone corta os cantos sozinho.
+save("../ios/App/Assets.xcassets/AppIcon.appiconset/icon.png", 1024, 32)
 // O Android recorta este em círculo ou gota: o coqueiro fica menor, no centro.
 save("coqueiro-maskable.png", 512, 13)

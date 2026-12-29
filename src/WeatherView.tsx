@@ -5,11 +5,7 @@ import {
   conditionLabel,
   createDay,
   createScene,
-  DEGREE,
-  DEGREE_W,
   DIGIT_H,
-  DIGIT_W,
-  DIGITS,
   frameOf,
   K,
   paletteAt,
@@ -18,34 +14,10 @@ import {
   type Scenery,
   screen,
 } from "./scene"
+import { drawTemperature, TYPE } from "./temperature"
 
 const CLEAR: PixelWeatherHour[] = Array.from({ length: 25 }, () => ({ temp: 0 }))
 const pack = ([r, g, b]: RGB) => ((255 << 24) | (Math.round(b) << 16) | (Math.round(g) << 8) | Math.round(r)) >>> 0
-const TYPE = 8
-const GAP = 4 * K
-
-/** A temperatura com os números do cartão, e uma sombra dura para ler sobre qualquer céu. */
-function drawTemperature(idx: Uint8Array, W: number, H: number, value: number, x0: number, y0: number) {
-  const parts: { w: number; h: number; on: (x: number, y: number) => boolean }[] = []
-  if (value < 0) parts.push({ w: 9 * K, h: DIGIT_H, on: (_, y) => Math.abs(y - DIGIT_H / 2 + 0.5) < 2 * K })
-  for (const c of String(Math.abs(value))) {
-    const digit = DIGITS[Number(c)] as Uint8Array
-    parts.push({ w: DIGIT_W, h: DIGIT_H, on: (x, y) => digit[y * DIGIT_W + x] === 1 })
-  }
-  parts.push({ w: DEGREE_W, h: DEGREE_W, on: (x, y) => DEGREE[y * DEGREE_W + x] === 1 })
-  for (const pass of [K, 0]) {
-    let left = x0 + pass
-    for (const p of parts) {
-      for (let y = 0; y < p.h; y++)
-        for (let x = 0; x < p.w; x++) {
-          const [cx, cy] = [left + x, y0 + pass + y]
-          if (cx < W && cy < H && p.on(x, y)) idx[cy * W + cx] = pass ? 0 : TYPE
-        }
-      left += p.w + GAP
-    }
-  }
-}
-
 export function WeatherView({
   scenery,
   name,
@@ -212,7 +184,8 @@ export function WeatherView({
     const ro = new ResizeObserver(redraw)
     ro.observe(box)
     const bar = box.querySelector(".topo")
-    if (bar) ro.observe(bar)
+    // A borda conta: no iPhone, o recorte da câmera muda só o espaço de dentro do cabeçalho.
+    if (bar) ro.observe(bar, { box: "border-box" })
     return () => {
       cancelAnimationFrame(frame)
       ro.disconnect()

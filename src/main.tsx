@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { shortDay, TideDays, WeatherDays } from "./DayStrip"
 import { FORECASTS } from "./forecasts"
 import { Install, installed } from "./Install"
+import { native } from "./native"
 import { type Forecast, getForecast, type Place, searchPlaces } from "./openMeteo"
 import { MENU, sceneryFor } from "./places"
 import { BEACHES, type BeachId } from "./praia"
@@ -11,12 +12,14 @@ import { clockOf, getTide, metres, moonOf, nearestPort, PORTS, type Tide, tideOn
 import { WeatherView } from "./WeatherView"
 import "./style.css"
 
-// O componente de origem não vai para o repositório. Quem tem a pasta original/ pode comparar.
-const origin = Object.values(
-  import.meta.glob<{ PixelWeather: ComponentType<Record<string, unknown>> }>(
-    "../original/components/ui/chatcn/pixel-weather.tsx",
-  ),
-).at(0)
+// O componente de origem não vai para o repositório nem para o app: só compara quem roda com a pasta original/.
+const origin = import.meta.env.DEV
+  ? Object.values(
+      import.meta.glob<{ PixelWeather: ComponentType<Record<string, unknown>> }>(
+        "../original/components/ui/chatcn/pixel-weather.tsx",
+      ),
+    ).at(0)
+  : undefined
 // O cartão só existe para essa comparação: a aba usa a tela inteira.
 const Card = lazy(() => import("./PixelWeather").then((m) => ({ default: m.PixelWeather })))
 const Original = origin && lazy(() => origin().then((m) => ({ default: m.PixelWeather })))
@@ -264,6 +267,9 @@ function App() {
     setDate(null)
     if (real) setExact(exactNow(real.offset))
   }
+
+  // O widget do iPhone mostra a cidade escolhida aqui.
+  useEffect(() => native?.postMessage(JSON.stringify(chosen)), [chosen])
 
   const pick = useCallback((p: Place) => {
     setPlace(p)
@@ -556,7 +562,7 @@ function App() {
 }
 
 // Só no site publicado: em desenvolvimento, uma cópia guardada esconderia as mudanças.
-if (import.meta.env.PROD) navigator.serviceWorker?.register("./sw.js").catch(() => {})
+if (import.meta.env.PROD && !native) navigator.serviceWorker?.register("./sw.js").catch(() => {})
 
 createRoot(document.getElementById("root") as HTMLElement).render(
   <StrictMode>

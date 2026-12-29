@@ -1,5 +1,8 @@
 node_modules
 dist
+# Sai de npm run ios.
+ios/Generated
+xcuserdata
 .DS_Store
 # O componente do chatcn, intocado: só para comparar, na máquina de quem estuda.
 original

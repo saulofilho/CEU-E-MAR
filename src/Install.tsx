@@ -1,5 +1,6 @@
 // O botão de instalar. Onde o navegador deixa, ele abre o convite; no iPhone e nos outros, explica o caminho.
 import { useRef, useSyncExternalStore } from "react"
+import { native } from "./native"
 
 interface InstallEvent extends Event {
   prompt: () => Promise<unknown>
@@ -16,8 +17,9 @@ addEventListener("beforeinstallprompt", (e) => {
 })
 addEventListener("appinstalled", () => set(null))
 
-/** Aberto pelo ícone, sem a barra do navegador. */
+/** Aberto pelo ícone, sem a barra do navegador, ou dentro do app de iPhone. */
 export const installed =
+  native !== undefined ||
   matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true
 // O iPad se apresenta como Mac, mas tem tela de toque.
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)

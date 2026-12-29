@@ -135,7 +135,8 @@ export function TideView({
     })
     ro.observe(box)
     const bar = box.querySelector(".topo")
-    if (bar) ro.observe(bar)
+    // A borda conta: no iPhone, o recorte da câmera muda só o espaço de dentro do cabeçalho.
+    if (bar) ro.observe(bar, { box: "border-box" })
     return () => {
       cancelAnimationFrame(frame)
       ro.disconnect()

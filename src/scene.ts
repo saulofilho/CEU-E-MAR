@@ -495,9 +495,9 @@ export interface Frame {
   fy: number
 }
 const CARD: Frame = { W: CW, H: SH, whole: CH, fx: 0, fy: 0 }
-/** Um quadro de qualquer tamanho, com a cidade no meio. */
-export const frameOf = (W: number, H: number): Frame => ({
-  W, H, whole: H, fx: Math.floor((W - CW) / 2), fy: Math.round(H * 0.56) - SHORE * K,
+/** Um quadro de qualquer tamanho, com a cidade no meio. `shore` é a altura da margem, de 0 a 1. */
+export const frameOf = (W: number, H: number, shore = 0.56): Frame => ({
+  W, H, whole: H, fx: Math.floor((W - CW) / 2), fy: Math.round(H * shore) - SHORE * K,
 })
 function measures(f: Frame) {
   const top = -f.fy / K

@@ -1,5 +1,5 @@
 // Previsão real do Open-Meteo: sem chave, uma entrada por hora no horário local do lugar.
-import { getSaved, todayAt } from "./saved.ts"
+import { getSaved, query, todayAt } from "./saved.ts"
 import { fromWeatherCode, type PixelWeatherCondition, type PixelWeatherHour } from "./scene.ts"
 
 export interface Place {
@@ -63,13 +63,13 @@ export async function searchPlaces(name: string, signal?: AbortSignal): Promise<
   )
 }
 
-interface Raw {
+export interface RawForecast {
   utc_offset_seconds: number
   hourly: { time: string[]; temperature_2m: number[]; weather_code: number[]; wind_speed_10m: number[] }
   daily: { time: string[]; sunrise: string[]; sunset: string[]; daylight_duration: number[]; precipitation_probability_max: (number | null)[] }
 }
 /** Em que dia dos baixados o lugar está agora, ou -1. */
-const daysIn = (r: Raw) => r.daily.time.indexOf(todayAt(r.utc_offset_seconds))
+const daysIn = (r: RawForecast) => r.daily.time.indexOf(todayAt(r.utc_offset_seconds))
 
 /** Acima disto, em km/h, um céu aberto conta como dia de vento. O código do tempo não traz vento. */
 const WINDY = 35
@@ -86,17 +86,24 @@ function summary(hourly: PixelWeatherHour[]): PixelWeatherCondition {
   return dry.reduce((a, b) => (count(b) > count(a) ? b : a), dry[0] ?? "clear")
 }
 
+export const forecastUrl = (place: Place) =>
+  `https://api.open-meteo.com/v1/forecast?${query({
+    latitude: place.latitude,
+    longitude: place.longitude,
+    hourly: "temperature_2m,weather_code,wind_speed_10m",
+    daily: "sunrise,sunset,daylight_duration,precipitation_probability_max",
+    timezone: "auto",
+    // Dois a mais: a última meia-noite, e a cópia guardada ainda serve amanhã.
+    forecast_days: DAYS + 2,
+  })}`
+
 export async function getForecast(place: Place, signal?: AbortSignal): Promise<Forecast> {
-  const query = new URLSearchParams({
-      latitude: String(place.latitude),
-      longitude: String(place.longitude),
-      hourly: "temperature_2m,weather_code,wind_speed_10m",
-      daily: "sunrise,sunset,daylight_duration,precipitation_probability_max",
-      timezone: "auto",
-      // Dois a mais: a última meia-noite, e a cópia guardada ainda serve amanhã.
-      forecast_days: String(DAYS + 2),
-  })
-  const { data, savedAt } = await getSaved<Raw>(`https://api.open-meteo.com/v1/forecast?${query}`, signal)
+  const { data, savedAt } = await getSaved<RawForecast>(forecastUrl(place), signal)
+  return forecastOf(data, savedAt)
+}
+
+/** A resposta do Open-Meteo virada em dias. */
+export function forecastOf(data: RawForecast, savedAt?: number): Forecast {
   const today = daysIn(data)
   if (savedAt && (today < 0 || today > 1)) throw new Error("A previsão guardada é antiga demais.")
   const { hourly, daily } = data

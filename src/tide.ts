@@ -1,6 +1,6 @@
 // A maré: nível do mar do Open-Meteo Marine (modelo SMOC, grade de ~8 km) virado em curva e tábua.
-import type { Place } from "./openMeteo"
-import { getSaved, todayAt } from "./saved"
+import type { Place } from "./openMeteo.ts"
+import { getSaved, query, todayAt } from "./saved.ts"
 
 /** O modelo dá a média de cada hora com o carimbo do começo dela: o valor é do meio da hora.
  *  Medido contra as tábuas da NOAA em 9 portos: sem isto, tudo sai uns 30 min adiantado. */
@@ -104,7 +104,7 @@ export function tideOn(tide: Tide, d: number): Tide {
   }
 }
 
-interface Raw {
+export interface RawTide {
   utc_offset_seconds: number
   hourly: {
     time: string[]
@@ -114,17 +114,24 @@ interface Raw {
   }
 }
 
-/** A maré de um lugar, ou null onde não há mar por perto. */
-export async function getTide(place: Place, signal?: AbortSignal): Promise<Tide | null> {
-  const q = new URLSearchParams({
-    latitude: String(place.latitude),
-    longitude: String(place.longitude),
+export const tideUrl = (place: Place) =>
+  `https://marine-api.open-meteo.com/v1/marine?${query({
+    latitude: place.latitude,
+    longitude: place.longitude,
     hourly: "sea_level_height_msl,wave_height,sea_surface_temperature",
     timezone: "auto",
-    past_days: "1",
-    forecast_days: String(DAYS + 1),
-  })
-  const { data, savedAt } = await getSaved<Raw>(`https://marine-api.open-meteo.com/v1/marine?${q}`, signal)
+    past_days: 1,
+    forecast_days: DAYS + 1,
+  })}`
+
+/** A maré de um lugar, ou null onde não há mar por perto. */
+export async function getTide(place: Place, signal?: AbortSignal): Promise<Tide | null> {
+  const { data, savedAt } = await getSaved<RawTide>(tideUrl(place), signal)
+  return tideOf(data, savedAt)
+}
+
+/** A resposta do Open-Meteo virada em maré, ou null se ela veio vazia. */
+export function tideOf(data: RawTide, savedAt?: number): Tide | null {
   const { hourly, utc_offset_seconds: offset } = data
   // A tábua começa à meia-noite do dia em que foi baixada: guardada, só vale nesse dia.
   if (savedAt && !hourly.time[PAST]?.startsWith(todayAt(offset))) throw new Error("A maré guardada é de outro dia.")

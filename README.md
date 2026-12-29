@@ -100,6 +100,19 @@ npm run dev
 
 Abre em http://localhost:9603. O modo sem internet só existe no site compilado, com `npm run build`.
 
+## App de iPhone, com widget
+
+![Widget médio e widget grande na tela inicial, com o Rio de Janeiro, a temperatura e as próximas marés](docs/widget.png)
+
+A pasta `ios/` tem o app para iPhone e um widget em três tamanhos: a cidade em pixel art na luz da hora, a temperatura e a próxima maré. O widget mostra a cidade escolhida no app. **A maré é uma estimativa: não use para navegar.**
+
+Ainda não está na App Store. Para instalar no seu iPhone, com o Xcode:
+
+1. Rode `npm install` e `npm run ios`. Repita o segundo sempre que mudar algo em `src/`.
+2. Abra `ios/CeuEMar.xcodeproj`. Nos alvos **CeuEMar** e **CeuEMarWidget**, em *Signing & Capabilities*, escolha o seu time.
+3. Se o Xcode recusar o identificador, troque `io.github.saulofilho.ceuemar` por um seu nos dois alvos, e o grupo também em `ios/Config/CeuEMar.entitlements` e `ios/Shared/Store.swift`.
+4. Conecte o iPhone e aperte ▶. Depois, segure o ícone do app e escolha um tamanho de widget.
+
 <details>
 <summary><b>Onde mexer no código</b></summary>
 
