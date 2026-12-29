@@ -320,7 +320,6 @@ function App() {
     // Cada lugar tem a sua praia, sempre a mesma, até a pessoa trocar.
     const own = [...place.name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % BEACHES.length
     const beach = BEACHES.find((b) => b.id === view) ?? (BEACHES[own] as (typeof BEACHES)[number])
-    const next = BEACHES[(BEACHES.indexOf(beach) + 1) % BEACHES.length] as typeof beach
     const tide = !wrong && real ? (found?.tide ?? undefined) : undefined
     const n = dayAt(tide?.dates ?? [])
     const today = tide?.dates[n]
@@ -383,9 +382,13 @@ function App() {
               <button type="button" onClick={goNow}>
                 Agora
               </button>
-              <button type="button" aria-label={`Trocar a praia. Próxima: ${next.name}`} onClick={() => setView(next.id)}>
-                Outra praia
-              </button>
+              <select aria-label="Praia" value={beach.id} onChange={(e) => setView(e.target.value as BeachId)}>
+                {BEACHES.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    Praia: {b.name}
+                  </option>
+                ))}
+              </select>
               {fullscreen}
             </div>
             {old}

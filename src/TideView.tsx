@@ -115,8 +115,8 @@ export function TideView({
       } else
         for (let y = H - Math.round(H * BAND * FOOT); y < H; y++) idx.fill(INKS.INK, y * W, (y + 1) * W)
 
-      const c = colorsAt(d.solar(h), sky)
-      const lut = Uint32Array.from({ length: 32 }, (_, k) => ((255 << 24) | ((c[k * 3 + 2] as number) << 16) | ((c[k * 3 + 1] as number) << 8) | (c[k * 3] as number)) >>> 0)
+      const c = colorsAt(d.solar(h), sky, beach)
+      const lut = Uint32Array.from({ length: c.length / 3 }, (_, k) => ((255 << 24) | ((c[k * 3 + 2] as number) << 16) | ((c[k * 3 + 1] as number) << 8) | (c[k * 3] as number)) >>> 0)
       for (let i = 0; i < idx.length; i++) px[i] = lut[idx[i] as number] as number
       ctx.putImageData(image, 0, 0)
     }

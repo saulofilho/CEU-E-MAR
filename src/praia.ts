@@ -1,5 +1,7 @@
 // As praias da aba Maré: pixel art em cores cheias, desenhada por código para qualquer tamanho de tela.
-// Tudo é índice de uma tabela de 32 cores, e a tabela muda com a hora e com o tempo.
+// Tudo é índice de uma tabela de 48 cores, 32 da natureza e 16 dos objetos, e a tabela muda com a hora e com o tempo.
+
+import { brush, bungalow, C, canoe, coupe, EMPTY, flower, lantern, OBJECT_COLORS, parasol, person, tower, towel } from "./praia-objetos.ts"
 
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -84,8 +86,21 @@ export interface Sky {
   wind: number
 }
 
-/** As 32 cores de um momento, em RGB. */
-export function colorsAt(H: number, { storm, fog }: Sky): Uint8ClampedArray {
+const rgbOf = (hexes: string) => hexes.split(" ").flatMap((x) => [0, 2, 4].map((i) => Number.parseInt(x.slice(i, i + 2), 16)))
+const MORNING = COLORS[3] as number[]
+/** As cores próprias de algumas praias numa manhã de sol. A hora e o tempo mudam estas também. */
+const TINTS: Partial<Record<BeachId, [number, string][]>> = {
+  orla: [[LEAF, "0c2430 143c34 2c6840 74a850"]],
+  varanda: [[SEA, "1a4f9a 1c80c4 2cb0d0 84dcd8"], [SAND, "b07464 d89474 f4ba90 ffdcb6"]],
+  mata: [[SEA, "0c2a62 123e8a 1c56aa 4488c8"], [SAND, "b4683a d88c4c f2e4d0 fffaf0"], [ROCK, "5a2418 9c4028 d05c36 ee8a58"], [LEAF, "0a1a1c 14342a 38582e 94944c"]],
+  "guarda-sol": [[SAND, "d88860 f0a878 f8c890 fde0b2"]],
+  nuvem: [[SEA, "2c5480 3c7a98 4ca4a4 9cccd0"], [SAND, "74646c 948286 baa69e dac6b6"]],
+  espelho: [[SEA, "1c3e64 2c5e88 4a8ab0 8ebccc"], [SAND, "54444e 6e5a60 8c7672 ac968a"]],
+  canoas: [[SEA, "0c6474 128a90 20aca2 70d2ba"], [SAND, "8c6240 b88648 dcaa5e f2ce8a"]],
+}
+
+/** As 48 cores de um momento, em RGB. */
+export function colorsAt(H: number, { storm, fog }: Sky, id?: BeachId): Uint8ClampedArray {
   let k = 0
   while (k < KEYS.length - 2 && H >= (KEYS[k + 1] as [number, string])[0]) k++
   const [h0] = KEYS[k] as [number, string]
@@ -93,10 +108,12 @@ export function colorsAt(H: number, { storm, fog }: Sky): Uint8ClampedArray {
   const f = clamp((H - h0) / (h1 - h0))
   const a = COLORS[k] as number[]
   const b = COLORS[k + 1] as number[]
-  const out = new Uint8ClampedArray(96)
+  const out = new Uint8ClampedArray(144)
   const grey = Math.max(storm * 0.42, fog * 0.45)
+  const own = new Float32Array(90).fill(1)
+  for (const [from, hexes] of (id && TINTS[id]) || []) rgbOf(hexes).forEach((v, i) => (own[from * 3 + i] = clamp(v / Math.max(8, MORNING[from * 3 + i] as number), 0.3, 2.4)))
   for (let i = 0; i < 90; i += 3) {
-    const [r, g, bl] = [0, 1, 2].map((c) => lerp(a[i + c] as number, b[i + c] as number, f)) as [number, number, number]
+    const [r, g, bl] = [0, 1, 2].map((c) => Math.min(255, lerp(a[i + c] as number, b[i + c] as number, f) * (own[i + c] as number))) as [number, number, number]
     const l = r * 0.3 + g * 0.55 + bl * 0.15
     const down = 1 - storm * 0.16
     // O cinza da chuva puxa para o azul-petróleo.
@@ -105,17 +122,34 @@ export function colorsAt(H: number, { storm, fog }: Sky): Uint8ClampedArray {
     out[i + 2] = lerp(bl, l * 1.1 + 6, grey) * down
   }
   out.set([255, 255, 255, 6, 14, 36], 90)
+  // Os objetos pegam a luz que a areia seca recebe agora; janelas e faróis têm a sua.
+  const dark = 1 - smooth(5.6, 7, H) * (1 - smooth(17.8, 19.4, H))
+  OBJECT_COLORS.forEach(({ day, night }, n) => {
+    for (let c = 0; c < 3; c++) {
+      const j = (SAND + 3) * 3 + c
+      const seen = (day[c] as number) * Math.min(1.05, lerp(a[j] as number, b[j] as number, f) / (MORNING[j] as number)) * (1 - storm * 0.2)
+      out[96 + n * 3 + c] = night ? lerp(seen, night[c] as number, Math.max(dark, storm * 0.6)) : seen
+    }
+  })
   return out
 }
 
 /* As praias -------------------------------------------------------------------------------------*/
 
-export type BeachId = "enseada" | "coqueiros" | "costao" | "do-alto"
+export type BeachId = "enseada" | "coqueiros" | "costao" | "do-alto" | "orla" | "varanda" | "mata" | "poente" | "guarda-sol" | "nuvem" | "espelho" | "canoas"
 export const BEACHES: { id: BeachId; name: string }[] = [
   { id: "coqueiros", name: "Coqueiros" },
   { id: "enseada", name: "Mar aberto" },
   { id: "costao", name: "Costão" },
   { id: "do-alto", name: "Vista do alto" },
+  { id: "canoas", name: "Canoas" },
+  { id: "varanda", name: "Varanda" },
+  { id: "mata", name: "Mata" },
+  { id: "poente", name: "Poente" },
+  { id: "guarda-sol", name: "Guarda-sol" },
+  { id: "nuvem", name: "Nuvem gigante" },
+  { id: "espelho", name: "Espelho" },
+  { id: "orla", name: "Avenida" },
 ]
 
 interface Shape {
@@ -128,12 +162,38 @@ interface Shape {
   clouds: [number, number, number][]
   /** Pedras na faixa que o mar cobre: x, posição de 0 (maré baixa) a 1 (alta) e raio. */
   stones: [number, number, number][]
+  /** Vista de cima, sem horizonte: entre que alturas da tela a água anda. */
+  aerial?: [number, number]
+  /** Vista de cima com o mar embaixo e a terra em cima. */
+  flip?: boolean
+  /** Uma enseada: a altura da margem em cada ponto da largura, em partes do mar. */
+  bay?: (u: number) => number
+  /** Ondas altas paradas no mesmo lugar: centro, largura e altura. `curl` faz a crista cair. */
+  breaker?: { at: number; peaks: [number, number, number][]; curl?: boolean }
+  /** Quanto a faixa molhada é maior que o normal. */
+  mirror?: number
+  /** Fios de água que escorrem pela areia. */
+  veins?: boolean
+  /** Nuvens que ficam no lugar o dia todo, feitas de bolas menores. */
+  still?: boolean
+  /** Escurece as nuvens. */
+  dim?: number
+  /** Onde a terra está longe, e o ar a azula. */
+  far?: (u: number) => boolean
 }
 const SHAPES: Record<BeachId, Shape> = {
-  coqueiros: { hz: 0.5, tilt: -0.2, sun: 0.56, clouds: [[0.86, 0.34, 0.2], [0.52, 0.2, 0.08], [1.18, 0.2, 0.1]], stones: [[0.22, 0.42, 7], [0.29, 0.5, 4], [0.8, 0.3, 5]] },
-  enseada: { hz: 0.47, tilt: 0.03, sun: 0.52, clouds: [[0.08, 0.34, 0.27], [0.93, 0.36, 0.31], [0.4, 0.16, 0.06], [1.22, 0.2, 0.12]], stones: [[0.14, 0.5, 8], [0.2, 0.62, 5], [0.86, 0.36, 7], [0.78, 0.2, 4]] },
-  costao: { hz: 0.42, tilt: 0.16, sun: 0.26, clouds: [[0.2, 0.4, 0.2], [0.52, 0.2, 0.1], [1.15, 0.2, 0.14]], stones: [[0.6, 0.18, 8], [0.68, 0.3, 11], [0.52, 0.42, 5], [0.12, 0.66, 9]] },
-  "do-alto": { hz: 0, tilt: 0.34, sun: 0.7, clouds: [], stones: [[0.62, 0.35, 9], [0.7, 0.46, 6], [0.3, 0.55, 7]] },
+  coqueiros: { hz: 0.5, tilt: -0.2, sun: 0.56, clouds: [[0.86, 0.34, 0.2], [0.52, 0.2, 0.08], [1.18, 0.2, 0.1]], stones: [[0.22, 0.42, 7], [0.29, 0.5, 4], [0.8, 0.3, 5]], far: (u) => u > 0.72 },
+  enseada: { hz: 0.47, tilt: 0.03, sun: 0.52, clouds: [[0.08, 0.34, 0.27], [0.93, 0.36, 0.31], [0.4, 0.16, 0.06], [1.22, 0.2, 0.12]], stones: [[0.14, 0.5, 8], [0.2, 0.62, 5], [0.86, 0.36, 7], [0.78, 0.2, 4]], far: () => true },
+  costao: { hz: 0.42, tilt: 0.16, sun: 0.26, clouds: [[0.2, 0.4, 0.2], [0.52, 0.2, 0.1], [1.15, 0.2, 0.14]], stones: [[0.6, 0.18, 8], [0.68, 0.3, 11], [0.52, 0.42, 5], [0.12, 0.66, 9]], far: (u) => u < 0.32 },
+  "do-alto": { hz: 0, tilt: 0.34, sun: 0.7, clouds: [], stones: [[0.62, 0.35, 9], [0.7, 0.46, 6], [0.3, 0.55, 7]], aerial: [0.4, 0.7] },
+  canoas: { hz: 0.42, tilt: 0, sun: 0.6, clouds: [[0.75, 0.4, 0.07], [0.2, 0.3, 0.05], [0.55, 0.3, 0.04]], stones: [], bay: (u) => 0.07 + 0.44 * u ** 0.8 },
+  varanda: { hz: 0.44, tilt: 0, sun: 0.24, clouds: [[0.1, 0.3, 0.1], [0.6, 0.4, 0.16], [0.35, 0.3, 0.05], [1.15, 0.25, 0.1]], stones: [[0.1, 0.5, 8], [0.18, 0.62, 5]], bay: (u) => 0.5 - 0.4 * smooth(0.15, 1, u) },
+  mata: { hz: 0.2, tilt: -0.24, sun: 0.75, clouds: [], stones: [], aerial: [0.35, 0.49], flip: true },
+  poente: { hz: 0.42, tilt: 0.02, sun: 0.5, clouds: [[0.04, 0.42, 0.24], [0.96, 0.42, 0.24], [0.8, 0.3, 0.05], [0.2, 0.26, 0.08]], stones: [[0.18, 0.62, 5], [0.72, 0.66, 5], [0.9, 0.7, 7]], breaker: { at: 0.5, peaks: [[0.3, 0.12, 14], [0.72, 0.12, 13]] }, still: true },
+  "guarda-sol": { hz: 0, tilt: -0.34, sun: 0.35, clouds: [], stones: [], aerial: [0.36, 0.53] },
+  nuvem: { hz: 0.45, tilt: 0.12, sun: 0.22, clouds: [[0.74, 0.62, 0.4], [0.28, 0.4, 0.13], [0.1, 0.2, 0.03], [1.12, 0.3, 0.24]], stones: [], breaker: { at: 0.42, peaks: [[0.3, 0.2, 17], [0.82, 0.2, 7]], curl: true }, veins: true, still: true },
+  espelho: { hz: 0.42, tilt: 0, sun: 0.48, clouds: [[0.02, 0.6, 0.27], [0.98, 0.6, 0.31], [0.75, 0.2, 0.05], [0.3, 0.24, 0.12], [0.68, 0.24, 0.13]], stones: [], bay: (u) => 0.54 - 0.45 * smooth(0.2, 1, u) + 0.045 * Math.sin(u * 9), mirror: 3.2, dim: 0.75, still: true },
+  orla: { hz: 0.43, tilt: 0, sun: 0.38, clouds: [[0.25, 0.5, 0.12], [0.8, 0.5, 0.2], [0.5, 0.4, 0.05]], stones: [], bay: (u) => 0.05 + 0.36 * (1 - smooth(0, 0.62, u)) },
 }
 
 interface Relief {
@@ -175,19 +235,22 @@ const M_CLOUD = 1
 const M_ROCK = 2
 const M_LEAF = 3
 const M_TRUNK = 4
+/** Terra ao longe, azulada pelo ar. */
+const M_FAR = 5
 
 function buildClouds(W: number, H: number, hz: number, s: number, shape: Shape) {
   const TW = Math.round(W * 1.45)
   const r = relief(TW * H)
   shape.clouds.forEach(([cx, w, h], k) => {
     const base = hz - (k === 2 ? hz * 0.3 : 2 * s)
-    const span = Math.max(w * W, 46 * s)
+    const span = Math.max(w * W, (shape.still ? 22 : 46) * s)
     const tall = h * H
-    for (let i = 0; i < 46; i++) {
+    const count = shape.still ? 120 : 46
+    for (let i = 0; i < count; i++) {
       const a = cell(i * 7 + k * 31, 3) * 2 - 1
       const roof = (1 - a * a) * (0.55 + 0.45 * noise(a * 3 + k * 9, 2))
       const up = cell(i * 5 + k * 17, 8) * roof
-      const R = (5 + 12 * (1 - up) * (0.5 + roof * 0.6)) * s * (0.55 + Math.min(1.1, tall / (60 * s)))
+      const R = (5 + 12 * (1 - up) * (0.5 + roof * 0.6)) * s * (0.55 + Math.min(shape.still ? 0.4 : 1.1, tall / (60 * s)))
       puff(r, TW, H, cx * W + a * span * 0.5, base - up * tall - R * 0.2, R, M_CLOUD, 0.42, 0.86, Math.round(base), true)
     }
   })
@@ -195,7 +258,7 @@ function buildClouds(W: number, H: number, hz: number, s: number, shape: Shape) 
 }
 
 /** Um coqueiro: tronco que se curva e folhas em arco, com os folíolos caindo. */
-function palm(r: Relief, W: number, H: number, x: number, foot: number, tall: number, lean: number, L: number, seed: number) {
+function palm(r: Relief, W: number, H: number, x: number, foot: number, tall: number, lean: number, L: number, seed: number, thin = 1) {
   const put = (px: number, py: number, m: number, nx: number, ny: number) => {
     const xx = Math.round(px)
     const yy = Math.round(py)
@@ -205,7 +268,7 @@ function palm(r: Relief, W: number, H: number, x: number, foot: number, tall: nu
     r.nx[i] = nx
     r.ny[i] = ny
   }
-  const wide = Math.max(1.4, tall * 0.045)
+  const wide = Math.max(1.4 * thin, tall * 0.045 * thin)
   for (let k = 0; k <= tall; k += 0.5) {
     const f = k / tall
     const w = wide * (1.25 - f * 0.6)
@@ -262,6 +325,8 @@ function buildLand(id: BeachId, W: number, H: number, hz: number, s: number): Re
         puff(r, W, H, x + (j - 0.5) * 6 * s, base(x) - t + depth + j * 3 * s, (3.4 + j * 3.6) * s, M_LEAF, 0.55)
       }
   }
+  /** O que já está desenhado fica ao longe. */
+  const push = () => r.mat.forEach((m, i) => m && (r.mat[i] = M_FAR))
   if (id === "coqueiros") {
     const reach = Math.max(W * 0.44, 62 * s)
     // Um cabo distante, à direita, e o morro da esquerda descendo até o mar.
@@ -286,6 +351,77 @@ function buildLand(id: BeachId, W: number, H: number, hz: number, s: number): Re
       const x = W - reach * f
       palm(r, W, H, x, crown(x), tall * s, lean * s, L * s, seed)
     }
+  } else if (id === "canoas") {
+    hill(W * 0.12, W * 0.72, (x) => (1 - smooth(W * 0.2, W * 0.72, x)) * 9 * s + 1.5 * s, () => hz + 1, 0.9)
+    push()
+    const reach = Math.max(W * 0.3, 40 * s)
+    hill(0, reach, (x) => (1 - smooth(0, reach, x)) * 24 * s + 3 * s, () => hz + 3 * s, 1.4)
+    for (const [f, foot, tall, lean, L, seed] of [[0.95, 1, 18, 5, 10, 31], [0.72, 2, 25, -4, 12, 44], [0.5, 3, 33, 6, 15, 52], [0.28, 4, 28, -5, 14, 63], [0.1, 6, 42, 8, 19, 71]] as const)
+      palm(r, W, H, reach * f, hz + foot * s, tall * s, lean * s, L * s, seed)
+  } else if (id === "varanda") {
+    hill(W * 0.2, W * 0.7, (x) => Math.sin(Math.PI * clamp((x - W * 0.2) / (W * 0.6))) * 20 * s, () => hz + 1, 0.3)
+    push()
+    const reach = Math.max(W * 0.36, 58 * s)
+    hill(W - reach, W, (x) => smooth(W - reach, W, x) * 34 * s + 3 * s, (x) => hz + 2 * s + smooth(W - reach, W, x) * 14 * s, 1.5)
+    palm(r, W, H, W - reach * 0.92, hz + 3 * s, 26 * s, -5 * s, 12 * s, 23)
+    palm(r, W, H, W - reach * 0.7, hz + 2 * s, 50 * s, -9 * s, 21 * s, 35)
+    palm(r, W, H, W - reach * 0.12, hz - 6 * s, 52 * s, 5 * s, 22 * s, 47)
+    // O jardim, no canto de baixo.
+    for (let x = Math.max(0, Math.round(W - reach * 1.08)); x < W; x++)
+      for (let y = Math.round(H * (0.78 - 0.2 * ((x - W) / reach / 1.2 + 0.96))); y < H; y++) {
+        r.mat[y * W + x] = M_LEAF
+        r.ny[y * W + x] = 0.9
+        r.z[y * W + x] = -1e9
+      }
+    for (let n = 0; n < 170; n++) {
+      const f = cell(n, 61)
+      const x = W - reach * 1.15 + f * reach * 1.2
+      const crown = H * (0.76 - 0.2 * f)
+      puff(r, W, H, x, lerp(crown, H, cell(n, 62) ** 1.2), (4 + cell(n, 63) * 5) * s, M_LEAF, 0.6)
+    }
+  } else if (id === "mata") {
+    const ridge = (x: number) => H * (0.05 + 0.13 * smooth(0.45, 0.8, x / W)) + (noise(x / (16 * s), 3) - 0.5) * 12 * s
+    const base = (x: number) => H * 0.37 + clamp((x - W / 2) / (150 * s), -1, 1) * 30 * s
+    for (let x = 0; x < W; x++)
+      for (let y = Math.max(0, Math.floor(ridge(x))); y < base(x); y++) {
+        r.mat[y * W + x] = M_LEAF
+        r.ny[y * W + x] = 0.6
+      }
+    const rows = 26
+    for (let row = 0; row < rows; row++)
+      for (let x = 0; x < W + 6 * s; x += 5 * s) {
+        const j = cell(Math.round(x) + row * 17, 81)
+        const f = (row + j) / rows
+        puff(r, W, H, x + (j - 0.5) * 6 * s, lerp(ridge(x) + 4 * s, base(x) - 2 * s, f), (3.5 + j * 4) * s, M_LEAF, 0.6)
+      }
+    // A sombra do morro: só a mata perto da areia pega sol.
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x
+        if (r.mat[i]) r.ny[i] = (r.ny[i] as number) + 1.25 * (1 - smooth(0.35, 0.95, (y - ridge(x)) / (base(x) - ridge(x))))
+      }
+    const count = Math.max(6, Math.round(W / (15 * s)))
+    for (let n = 0; n < count; n++) {
+      const x = W * (0.12 + (0.88 * (n + cell(n, 91) * 0.9)) / count)
+      palm(r, W, H, x, base(x) - (2 + cell(n, 92) * 12) * s, (30 + cell(n, 93) * 20) * s, (cell(n, 94) - 0.5) * 16 * s, (12 + cell(n, 95) * 6) * s, n * 13, 0.45)
+    }
+    for (let x = 0; x < W + 5 * s; x += 3.5 * s) puff(r, W, H, x, base(x) - cell(Math.round(x), 96) * 4 * s, (2.6 + cell(Math.round(x), 97) * 3) * s, M_LEAF, 0.6)
+  } else if (id === "orla") {
+    hill(0, W * 0.7, (x) => (7 + 6 * noise(x / (30 * s), 7)) * s, () => hz + 1, 1)
+    push()
+    // A encosta escura de onde se olha, com o mirante.
+    const crown = (u: number) => H * (0.66 - 0.13 * smooth(0.4, 1, u) - 0.02 * Math.sin(u * 14))
+    for (let n = 0; n < Math.round(W / (1.1 * s)); n++) {
+      const u = 0.36 + cell(n, 71) * 0.68
+      const f = cell(n, 72)
+      puff(r, W, H, u * W, lerp(crown(u), H, f * f), (3.5 + cell(n, 73) * 4.5) * s, M_LEAF, 0.6)
+    }
+    for (let n = 0; n < 34; n++) puff(r, W, H, cell(n, 74) * 26 * s - 4 * s, H * (0.64 + cell(n, 75) * 0.36), (4 + cell(n, 76) * 4) * s, M_LEAF, 0.6)
+    palm(r, W, H, 8 * s, H * 0.7, 88 * s, 9 * s, 27 * s, 15)
+    palm(r, W, H, W * 0.43, H * 0.68, 26 * s, -4 * s, 13 * s, 26)
+    palm(r, W, H, W * 0.5, H * 0.67, 34 * s, 4 * s, 14 * s, 37)
+  } else if (id === "poente" || id === "nuvem" || id === "espelho" || id === "guarda-sol") {
+    // Só céu, mar e areia.
   } else if (id === "enseada") {
     // Mar aberto: só ilhas pequenas na linha do horizonte.
     hill(W * 0.68, W * 0.86, (x) => Math.sin((Math.PI * (x - W * 0.68)) / (W * 0.18)) * 9 * s, () => hz + 1, 0.7)
@@ -338,7 +474,7 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
   const shape = SHAPES[id]
   const s = H / 230
   const hz = Math.round(H * shape.hz)
-  const aerial = id === "do-alto"
+  const aerial = !!shape.aerial
   const { TW, r: clouds } = buildClouds(W, H, hz, s, shape)
   const land = buildLand(id, W, H, hz, s)
   const idx = new Uint8Array(W * H)
@@ -362,6 +498,10 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
     return { x: Math.round(x * W), at, w, h, r, n }
   })
 
+  // Os objetos parados: os de trás da mata e os da frente.
+  const back = new Uint8Array(W * H).fill(EMPTY)
+  const front = new Uint8Array(W * H).fill(EMPTY)
+
   /** Escolhe uma cor da rampa, com a retícula só perto da troca, para as áreas ficarem chapadas. */
   const pick = (base: number, last: number, v: number, x: number, y: number) => {
     const c = v < 0 ? 0 : v > last ? last : v
@@ -372,8 +512,65 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
   /** Linha da água em cada coluna, na maré `level`. */
   const line = (x: number, level: number) => {
     const wob = (noise(x / (42 * s) + 3, 1.5) - 0.5) * 20 * s + (noise(x / (13 * s), 7.5) - 0.5) * 6 * s
+    if (shape.bay) {
+      const f = shape.bay(x / W)
+      return hz + (H - hz) * (f + (level - 0.5) * 0.17 * (0.3 + f * 1.6)) + wob * (0.15 + f)
+    }
     const lean = (x - W / 2) * shape.tilt * Math.min(1, (150 * s) / (W / 2))
-    return aerial ? H * lerp(0.4, 0.7, level) + lean + wob * 1.7 : lerp(hz + (H - hz) * 0.26, hz + (H - hz) * 0.66, level) + lean * 0.6 + wob
+    return shape.aerial ? H * lerp(...shape.aerial, level) + lean + wob * 1.7 : lerp(hz + (H - hz) * 0.26, hz + (H - hz) * 0.66, level) + lean * 0.6 + wob
+  }
+
+  /** Onde começa a areia que nunca molha. */
+  const dryAt = (x: number) => line(x, 1) + 8 * s
+  {
+    const [b, f] = [brush(back, W, H), brush(front, W, H)]
+    if (id === "guarda-sol") {
+      const wide = Math.min(W, 150 * s)
+      const at = (u: number) => W / 2 + wide * u
+      for (let n = 0; n < 26; n++) {
+        const x = W * cell(n, 41)
+        f.disc(x, dryAt(x) + (6 + cell(n, 42) * 70) * s, (1 + cell(n, 43) * 1.6) * s, (0.8 + cell(n, 43)) * s, SAND + 1)
+      }
+      const x = at(0.27)
+      parasol(f, x, dryAt(x) + 20 * s, 11 * s, SAND)
+      towel(f, at(0.02), dryAt(at(0.02)) + 14 * s, 0.8 * s, C.RED, C.CLOTH)
+      f.disc(at(0.42) + 6 * s, dryAt(at(0.42)) + 8 * s, 6 * s, 1.3 * s, SAND)
+      person(f, at(0.42), dryAt(at(0.42)) + 8 * s, s, C.HAIR, 0.8)
+      f.disc(at(-0.1) + 6 * s, dryAt(at(-0.1)) + 2 * s, 6 * s, 1.3 * s, SAND)
+      person(f, at(-0.1), dryAt(at(-0.1)) + 2 * s, s, C.BLUE, 0.4)
+    } else if (id === "mata") {
+      const x = W * 0.66
+      const y = H - 1 - dryAt(x) + 1 * s
+      f.rect(x, y, 5 * s, 1, SAND + 1)
+      person(f, x, y, 0.7 * s, C.BLUE, 0.6)
+    } else if (id === "varanda") {
+      const reach = Math.max(W * 0.36, 58 * s)
+      bungalow(f, W - reach * 0.8, hz + 9 * s, 0.92 * s)
+      // Cerca, lampião e flores no jardim.
+      const fence = (u: number): [number, number] => [W - reach * 1.1 + u * reach * 1.15, H * (0.77 - 0.2 * u)]
+      for (const up of [0, 6]) f.line(fence(0)[0], fence(0)[1] - up * s, fence(1)[0], fence(1)[1] - up * s, 1.8 * s, C.WOOD)
+      for (let u = 0; u <= 1; u += 0.24) f.rect(fence(u)[0] - 1.4 * s, fence(u)[1] - 10 * s, 2.8 * s, 20 * s, C.WOOD)
+      lantern(f, fence(0.36)[0], fence(0.36)[1] - 12 * s, 0.9 * s)
+      for (let n = 0; n < 15; n++) flower(f, W - reach * 0.75 * cell(n, 65), H * (0.63 + 0.2 * cell(n, 66)), (0.8 + cell(n, 67) * 0.7) * s)
+    } else if (id === "orla") {
+      const from = W * 0.4
+      for (const layer of [0, 1])
+        for (let x = from, n = layer * 50; x < W; n++) {
+          const u = (x - from) / (W - from)
+          const w = (6 + cell(n, 33) * (6 + 6 * u)) * s
+          const h = (layer ? 7 + cell(n, 34) * 20 : 20 + cell(n, 34) * 38) * (0.5 + u * 1.1) * s
+          tower(b, x, hz + (4 + u * 6) * s, w, h, 0.8 * s, (k) => cell(k + n * 31, 35))
+          x += w * (layer ? 1.1 : 1.35)
+        }
+      // O mirante, com o carro parado.
+      const x = W - Math.min(W * 0.27, 60 * s)
+      f.poly([[x - 44 * s, H], [x - 28 * s, H * 0.64], [W, H * 0.6], [W, H]], C.ROAD)
+      f.line(x - 28 * s, H * 0.645, W, H * 0.61, 1.6 * s, C.LANE)
+      f.line(x - 28 * s, H * 0.66, W, H * 0.625, s, C.WALL)
+      for (let q = x - 27 * s; q < W; q += 11 * s) f.rect(q, H * 0.625, 1.4 * s, 10 * s, C.WALL)
+      coupe(f, x + 4 * s, H * 0.7, 1.25 * s)
+      for (let q = 0; q < 3; q++) f.poly([[x - 21 * s - q * 2 * s, H * (0.76 + q * 0.09)], [x - 18 * s - q * 2 * s, H * (0.76 + q * 0.09)], [x - 20 * s - q * 2 * s, H * (0.81 + q * 0.09)], [x - 24 * s - q * 2 * s, H * (0.81 + q * 0.09)]], C.LANE)
+    }
   }
 
   function render({ solar: h, t, level, sky }: Moment) {
@@ -394,7 +591,7 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
     const same = `${h}|${sky.storm}|${sky.rain}|${sky.fog}|${sky.snow}|${Math.floor(t / 1.5)}`
     if (same !== kept) {
       kept = same
-      const drift = Math.floor(t / 1.5) * 0.5 * (1 + sky.wind * 3) + h * 5 * s
+      const drift = shape.still ? 5 * s + Math.sin(t / 40) * 5 * s : Math.floor(t / 1.5) * 0.5 * (1 + sky.wind * 3) + h * 5 * s
       for (let y = 0; y < hz; y++) {
         const v = y / hz
         for (let x = 0; x < W; x++) {
@@ -423,7 +620,7 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
             const lit = light(clouds.nx[ci] as number, clouds.ny[ci] as number, side)
             // Contraluz: a borda da nuvem perto do sol acende.
             const rim = !clouds.mat[Math.max(0, ci - TW)] || !clouds.mat[Math.max(0, ci - TW * 2)] ? 0.9 : 0
-            c = pick(CLOUD, 4, 1.75 + lit * 1.7 + rim + glow * 0.9 - (1 - v) * 0.2 - sky.storm * 0.8, x, y)
+            c = pick(CLOUD, 4, 1.75 + lit * 1.7 + rim + glow * 0.9 - (1 - v) * 0.2 - sky.storm * 0.8 - (shape.dim ?? 0) * (1 - glow * 0.8), x, y)
           }
           // A névoa come o horizonte.
           if (c >= CLOUD && c < SEA && sky.fog * (0.2 + v) > 0.5 + dot(x, y) * 0.2) c = pick(SKY, 4, 3 + v, x, y)
@@ -451,7 +648,7 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
     for (let x = 0; x < W; x++) {
       const base = line(x, level)
       shore[x] = base + swash * (0.8 + 0.5 * noise(x / (20 * s), t * 0.15))
-      wet[x] = base + (7 + 5 * noise(x / (16 * s), 3)) * s
+      wet[x] = base + (7 + 5 * noise(x / (16 * s), 3)) * s * (shape.mirror ?? 1)
     }
 
     const FRONTS = aerial ? 3 : 4
@@ -472,7 +669,7 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
         crest.push(aerial ? sh - (1 - f.p) * 105 * s + bend * (1 - f.p * 0.7) : lerp(hz + 5 * s, sh, f.p ** 1.5) + bend * f.p * (1 - f.p) * 2.4)
       }
       for (let y = top; y < H; y++) {
-        const i = y * W + x
+        const i = (shape.flip ? H - 1 - y : y) * W + x
         let c: number
         if (y < sh) {
           const q = aerial ? clamp(1 - (sh - y) / (150 * s)) : (y - hz) / Math.max(1, sh - hz)
@@ -533,11 +730,12 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
             const gloss = 1 - d / Math.max(1, (wet[x] as number) - sh)
             v = 0.25 + patch * 0.4
             const mirror = noise(x / (22 * s), y / (1.6 * s))
-            if (mirror < 0.34 + gloss * 0.22) c = !aerial && Math.abs(x - sunX) < 13 * s && glitterOn > 0.3 ? GLOW : mirror < 0.3 ? SKY + 3 : 0
+            if (mirror < 0.34 + gloss * 0.22) c = !aerial && Math.abs(x - sunX) < (shape.mirror ? 19 : 13) * s && glitterOn > 0.3 ? GLOW : mirror < 0.3 ? SKY + 3 : 0
             // O fio de espuma que a onda deixou.
             if (Math.abs(noise(x / (13 * s), y / (5 * s) + 12) - 0.5) < 0.022) c = LACE
           }
           if (!c) c = pick(SAND, 3, v, x, y)
+          if (shape.veins && Math.abs(noise(x / (34 * s) + 8, y / (13 * s) + 60) - 0.5) < 0.022 * (1 - smooth(20 * s, 60 * s, d) * 0.6)) c = dot(x, y) > 0.3 ? LACE : SKY + 3
           // Algas e conchas na marca da preamar; pedrinhas soltas.
           const grain = cell(x, y)
           if (Math.abs(y - high + 3 * s) < 1.3 * s && noise(x / (4 * s), 90) > 0.56 && grain > 0.35) c = grain > 0.93 ? FOAM : ROCK + 1
@@ -547,6 +745,81 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
         idx[i] = c
       }
     }
+
+    // Com a terra em cima, o céu cobre o fundo da areia.
+    if (shape.flip) idx.set(backdrop.subarray(0, hz * W))
+
+    // As ondas altas: a luz atravessa a parede de água, e a crista se desfaz.
+    if (shape.breaker) {
+      const { at, peaks, curl } = shape.breaker
+      for (let x = 0; x < W; x++) {
+        const u = x / W
+        const room = (shore[x] as number) - hz
+        const foot = hz + Math.max(12 * s, room * at) + (noise(x / (30 * s), 6) - 0.5) * 5 * s + Math.sin(t * 0.5) * 1.5 * s
+        const crowd = peaks.reduce((n, [p, w, high], k) => n + high * Math.exp(-(((u - p) / w) ** 2)) * (0.88 + 0.12 * Math.sin(t * 0.7 + k * 2)), 2.5)
+        const tall = Math.min(crowd * s * (1 + sky.wind * 0.2), Math.max(3 * s, (foot - hz) * 0.95)) + (noise(x / (4 * s), 8 + t * 0.4) - 0.5) * 3 * s
+        const wall = smooth(4, 9, crowd)
+        for (let y = Math.max(hz, Math.round(foot - tall)); y < Math.min(H, foot + 6 * s); y++) {
+          if (y >= (shore[x] as number)) break
+          const r = (foot - y) / tall
+          const i = y * W + x
+          if (r < 0) {
+            // A espuma que rola na frente.
+            const n = noise(x / (4 * s), y / (2 * s) + t * 0.8)
+            if (n > 0.38 - r * 0.5) idx[i] = n > 0.55 ? FOAM : LACE
+            continue
+          }
+          const combed = noise((x + r * r * 12 * s) / (2.6 * s), y / (13 * s) - t * 0.35)
+          const fall = curl ? smooth(0.35, 0.62, combed + (0.5 - Math.abs(u - (peaks[0]?.[0] ?? 0)) * 3) * 0.35) * wall : 0
+          let c = pick(SEA, 3, 0.2 + r * 2.3 + (combed - 0.5) * 1.3 - sky.storm * 0.4, x, y)
+          if (wall < 0.5 && noise(x / (4 * s), y / (2 * s) + t * 0.6) > 0.36) c = combed > 0.5 ? FOAM : LACE
+          if (fall > 0.5) c = fall > 0.8 ? FOAM : LACE
+          if (y - (foot - tall) < 1.6 * s) c = day && low > 0.35 && open > 0.3 ? GLOW : FOAM
+          idx[i] = c
+        }
+      }
+    }
+
+    const live = brush(idx, W, H)
+    // De noite e na chuva, quem estava na praia vai para casa.
+    const gone = (id === "guarda-sol" || id === "mata") && (night > 0.6 || sky.storm > 0.6)
+    if (id === "orla") {
+      // A avenida acompanha a praia; os faróis vêm e as lanternas vão.
+      for (let x = 0; x < W; x++) {
+        const high = line(x, 1)
+        const e = Math.max(0, high - hz)
+        const a0 = high + 3 * s + e * 0.12
+        const wide = 3 * s + e * 0.42
+        for (let y = Math.round(a0 - s); y < H; y++) {
+          const k = (y - a0) / wide
+          let c: number = LEAF + (dot(x, y) > 0.7 ? 1 : 0)
+          if (k < 0) c = C.LANE
+          else if (k < 1) {
+            const go = (dir: number, gap: number) => ((x + dir * t * (14 + e * 0.2)) / (gap * s) + 1000) % 1
+            c = Math.abs(k - 0.5) < 0.05 ? C.LANE : C.ROAD
+            if (Math.abs(k - 0.27) < 0.1 && go(1, 17) < 0.45) c = C.LAMP
+            if (Math.abs(k - 0.75) < 0.1 && go(-1, 21) < 0.4) c = C.TAIL
+          } else if (k < 1.12) c = C.LANE
+          idx[y * W + x] = c
+        }
+      }
+      // As luzes da cidade descem pela água.
+      if (night > 0.3 && open > 0.1)
+        for (let x = Math.round(W * 0.2); x < W * 0.75; x++)
+          if (cell(x, 37) > 0.72)
+            for (let y = hz + 1; y < Math.min(shore[x] as number, hz + (8 + cell(x, 38) * 26) * s); y++) if (noise(x / 2, y / 1.6 + t * 1.5) > 0.5) idx[y * W + x] = C.LAMP
+    } else if (id === "canoas")
+      for (const [u, v, k, mast] of [[0.36, 0.09, 0.6, 1], [0.55, 0.13, 0.85, 1], [0.86, 0.16, 0.95, 1], [0.7, 0.28, 1.4, 0]] as const)
+        canoe(live, u * W + Math.sin(t * 0.3 + u * 9) * 1.5 * s, hz + (H - hz) * v + Math.sin(t * 0.9 + u * 20) * 0.7 * s, k * s, !!mast, t, SEA)
+    else if (id === "guarda-sol" && !gone)
+      for (const [u, out, suit] of [[-0.28, 20, C.RED], [0.12, 34, C.HAIR]] as const) {
+        const x = W / 2 + Math.min(W, 150 * s) * u
+        const y = (shore[clamp(Math.round(x), 0, W - 1)] as number) - out * s + Math.sin(t * 1.1 + u * 9) * s
+        live.disc(x + 3 * s, y, 5 * s, 1.4 * s, SEA)
+        person(live, x, y, s, suit, 0, true)
+        live.rect(x - 3 * s, y, 6 * s, 1, FOAM)
+      }
+    for (let i = 0; i < idx.length; i++) if (back[i] !== EMPTY) idx[i] = back[i] as number
 
     // Pedras da faixa de maré: o mar sobe por elas até cobrir.
     for (const st of stones) {
@@ -590,7 +863,7 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
         const mt = land.mat[i] as number
         if (!mt) {
           // Vistas do alto, as copas fazem sombra no chão.
-          if (aerial) {
+          if (aerial && !shape.flip) {
             const far = Math.round((day ? 4 + low * 9 : 6) * s)
             const sx = x + Math.round(clamp((sunX - W / 2) / (W / 2), -1, 1) * far)
             const sy = y - Math.round(far * 0.6)
@@ -599,20 +872,21 @@ export function createBeach(id: BeachId, W: number, H: number): Beach {
           continue
         }
         const side = clamp((sunX - x) / (50 * s), -1, 1)
-        const back = low * open * (day ? 1 : 0.5)
+        const behind = low * open * (day ? 1 : 0.5)
         const lit = light(land.nx[i] as number, land.ny[i] as number, side)
         // Com o sol atrás, o meio escurece e a borda acende.
-        const edge = !aerial && (!land.mat[Math.max(0, i - W)] || !land.mat[i + (side > 0 ? 1 : -1)]) ? 1.5 * back : 0
-        let v = (mt === M_LEAF ? 1.35 : 1.4) + lit * 1.55 - back * 0.75 + edge * (0.4 + Math.abs(side) * 0.6)
+        const edge = (!aerial || shape.flip) && (!land.mat[Math.max(0, i - W)] || !land.mat[i + (side > 0 ? 1 : -1)]) ? 1.5 * behind : 0
+        let v = (mt === M_LEAF ? 1.35 : 1.4) + lit * 1.55 - behind * 0.75 + edge * (0.4 + Math.abs(side) * 0.6)
         if (!aerial && y > hz && mt === M_ROCK) v -= smooth(hz, hz + 34 * s, y) * 0.3
         let c = pick(mt === M_LEAF ? LEAF : ROCK, 3, v, x, y)
         // O ar azula o que está longe.
-        if (!aerial && id !== "enseada" ? (id === "coqueiros" ? x > W * 0.72 : x < W * 0.32) : id === "enseada") c = pick(CLOUD, 4, 0.2 + v * 0.4 + sky.fog * 2, x, y)
+        if (mt === M_FAR || shape.far?.(x / W)) c = pick(CLOUD, 4, 0.2 + v * 0.4 + sky.fog * 2, x, y)
         else if (sky.fog > 0.4) c = pick(CLOUD, 4, v * 0.55 + sky.fog * 1.5, x, y)
         idx[i] = c
       }
+    if (!gone) for (let i = 0; i < idx.length; i++) if (front[i] !== EMPTY) idx[i] = front[i] as number
     // Espuma no pé do costão.
-    if (!aerial)
+    if (!aerial && !shape.bay)
       for (let x = 0; x < W; x++)
         for (let y = Math.min(H - 2, hz + Math.round(60 * s)); y > hz + 2; y--) {
           if (!land.mat[y * W + x]) continue

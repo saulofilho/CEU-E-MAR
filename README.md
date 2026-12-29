@@ -68,9 +68,9 @@ As cenas são composições: os marcos aparecem juntos, não na posição real.
 
 O mar avança e recua com a maré, cobre as pedras e molha a areia. A faixa de dias é uma onda só: toque num dia e a praia vai até ele. A **Tábua de 9 dias** lista os horários de preamar e baixa-mar.
 
-São quatro praias, inventadas, com a luz e o tempo do lugar:
+São doze praias, inventadas, com a luz e o tempo do lugar. Cada cidade começa com uma, e o menu **Praia** troca:
 
-![As quatro praias: Coqueiros, Mar aberto, Costão e Vista do alto](docs/praias.png)
+![As doze praias: Coqueiros, Mar aberto, Costão, Vista do alto, Canoas, Varanda, Mata, Poente, Guarda-sol, Nuvem gigante, Espelho e Avenida](docs/praias.png)
 
 > [!WARNING]
 > **Não use para navegar.** Os horários são estimativas de um modelo. Para isso, siga a [tábua da Marinha](https://www.marinha.mil.br/chm/tabuas-de-mare).
@@ -124,7 +124,8 @@ Ainda não está na App Store. Para instalar no seu iPhone, com o Xcode:
 | `src/states.ts` | Os 26 estados |
 | `src/countries.ts` | Os países e as regiões |
 | `src/parts.ts` | Peças comuns: igreja, coqueiro, ponte, pirâmide |
-| `src/praia.ts` | As quatro praias |
+| `src/praia.ts` | As doze praias |
+| `src/praia-objetos.ts` | Gente, canoas, bangalô, carro e prédios das praias |
 | `src/WeatherView.tsx`, `src/TideView.tsx` | As duas abas |
 | `src/DayCurve.tsx`, `src/DayStrip.tsx` | A curva do dia e a faixa de dias |
 | `src/openMeteo.ts`, `src/tide.ts` | Previsão, busca de cidade e maré |

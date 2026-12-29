@@ -35,7 +35,7 @@ function beachPng(file: string, id: (typeof BEACHES)[number]["id"], hour: number
   const sky = { storm: 0, rain: 0, snow: 0, fog: 0, wind: 0 }
   // A espuma se forma aos poucos.
   for (let t = 0; t < 8; t += 0.5) beach.render({ solar: hour, t, level, sky })
-  const colors = colorsAt(hour, sky)
+  const colors = colorsAt(hour, sky, id)
   const rgb = Buffer.alloc(W * H * 3)
   beach.idx.forEach((k, i) => rgb.set(colors.subarray(k * 3, k * 3 + 3), i * 3))
   writePng(file, W, H, rgb)
@@ -89,10 +89,12 @@ const SHEETS: Record<string, string> = {
   regioes: sheet(all(worlds.filter((w) => shared[w.code]).map((w) => ({ id: w.id, label: shared[w.code] as string }))), 3, 1),
   praias: sheet([
     ["coqueiros", 18.3, 0.35], ["enseada", 8, 0.6], ["costao", 12, 0.8], ["do-alto", 14, 0.4],
+    ["canoas", 9, 0.3], ["varanda", 19.3, 0.5], ["mata", 10, 0.4], ["poente", 19.2, 0.5],
+    ["guarda-sol", 11, 0.5], ["nuvem", 18.4, 0.4], ["espelho", 19.5, 0.4], ["orla", 20.6, 0.5],
   ].map(([id, h, level]) => {
     const b = BEACHES.find((x) => x.id === id) as (typeof BEACHES)[number]
     return tile(b.name, (f) => beachPng(f, b.id, h as number, level as number))
-  }), 2, 2),
+  }), 3, 1.33),
 }
 
 // O dia inteiro num GIF, com uma paleta por quadro.

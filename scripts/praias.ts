@@ -20,7 +20,7 @@ shots.forEach(([id, hour, level, climate], n) => {
   const one = performance.now()
   for (let k = 0; k < 10; k++) beach.render({ solar: Number(hour), t: 7.1 + k / 12, level: Number(level), sky })
   console.log(id, "primeiro", (one - start).toFixed(0), "ms; seguintes", ((performance.now() - one) / 10).toFixed(1), "ms")
-  const colors = colorsAt(Number(hour), sky)
+  const colors = colorsAt(Number(hour), sky, id as BeachId)
   const x0 = (n % cols) * (W * Z + 8)
   const y0 = Math.floor(n / cols) * (H * Z + 8)
   for (let y = 0; y < H * Z; y++)
